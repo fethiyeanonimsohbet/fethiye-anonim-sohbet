@@ -1,0 +1,7 @@
+{
+  "name": "Fethiye Anonim Sohbet",
+  "description": "Fethiye ve çevresi için güvenli, modern ve anonim birebir sohbet uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

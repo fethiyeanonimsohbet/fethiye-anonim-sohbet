@@ -1,0 +1,369 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public anonymous profile of a user",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 30 },
+        "displayName": { "type": "string", "maxLength": 50 },
+        "email": { "type": "string", "maxLength": 128 },
+        "fethiyeDistrict": { "type": "string", "maxLength": 50 },
+        "avatarColor": { "type": "string", "maxLength": 20 },
+        "avatarIcon": { "type": "string", "maxLength": 30 },
+        "bio": { "type": "string", "maxLength": 200 },
+        "isGhostMode": { "type": "boolean" },
+        "isBanned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "followersCount": { "type": "number" },
+        "showInDiscover": { "type": "boolean" }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private sensitive user info such as email, blocked users, privacy flags, freeze state, and server-side deletion lock",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 128 },
+        "blockedUserIds": { "type": "array" },
+        "blockedUserMeta": { "type": "object" },
+        "hiddenChatIds": { "type": "array" },
+        "lastReadTimes": { "type": "object" },
+        "showReadReceipts": { "type": "boolean" },
+        "isFrozen": { "type": "boolean" },
+        "frozenAt": { "type": "string", "format": "date-time" },
+        "frozenPrevShowInDiscover": { "type": "boolean" },
+        "frozenPrevGhostMode": { "type": "boolean" },
+        "reactivatedAt": { "type": "string", "format": "date-time" },
+        "deletionInProgress": { "type": "boolean" },
+        "deletionStartedAt": { "type": "string", "format": "date-time" },
+        "deletionReason": {
+          "type": "string",
+          "enum": [
+            "Artık kullanmıyorum",
+            "İstediğim deneyimi bulamadım",
+            "Gizlilik endişelerim var",
+            "Teknik sorunlar yaşıyorum",
+            "Başka bir hesap kullanacağım",
+            "Diğer"
+          ]
+        },
+        "deletionDetails": { "type": "string", "maxLength": 500 },
+        "deletionFeedbackSaved": { "type": "boolean" },
+        "anonymousAlias": { "type": "string", "maxLength": 30 },
+        "anonymousAvatarColor": { "type": "string", "maxLength": 40 },
+        "anonymousAvatarIcon": { "type": "string", "maxLength": 40 },
+        "termsAcceptedVersion": { "type": "string", "maxLength": 40 },
+        "termsAcceptedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid"]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Mapping of lowercase username to UID for uniqueness enforcement",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "One-on-one anonymous chat room",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "participantIds": { "type": "array" },
+        "participantUsernames": { "type": "array" },
+        "starterUserId": { "type": "string", "maxLength": 128 },
+        "hasRecipientReplied": { "type": "boolean" },
+        "lastMessage": { "type": "string", "maxLength": 300 },
+        "lastMessageTime": { "type": "string", "format": "date-time" },
+        "lastSenderId": { "type": "string", "maxLength": 128 },
+        "lastMessageId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "closed", "blocked"] },
+        "blockedByUserIds": { "type": "array" },
+        "isAnonymousChat": { "type": "boolean" },
+        "anonIdentityMode": { "type": "string", "enum": ["per_chat_v2", "starter_only"] },
+        "participantAnonIdentities": { "type": "object" },
+        "profileRevealedBy": { "type": "object" },
+        "profileRevealAt": { "type": "object" },
+        "profileRequests": { "type": "object" },
+        "starterAnonAlias": { "type": "string", "maxLength": 30 },
+        "starterAnonAvatarColor": { "type": "string", "maxLength": 40 },
+        "starterAnonAvatarIcon": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "participantIds", "starterUserId", "createdAt"]
+    },
+    "AnonymousAlias": {
+      "title": "AnonymousAlias",
+      "description": "Unique immutable fethiyeanonXXXXXX alias mapping to owner UID (global or per-chat)",
+      "type": "object",
+      "properties": {
+        "alias": { "type": "string", "maxLength": 30 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "chatId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["alias", "uid", "createdAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Individual chat message (text, photo, or voice message)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "chatId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["text", "photo", "audio", "system"] },
+        "content": { "type": "string", "maxLength": 800000 },
+        "audioDuration": { "type": "number" },
+        "photoMode": { "type": "string", "enum": ["keep", "once"] },
+        "photoSource": { "type": "string", "enum": ["camera", "gallery"] },
+        "onceState": { "type": "string", "enum": ["unopened", "viewed"] },
+        "openedAt": { "type": "string", "format": "date-time" },
+        "openedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["sent", "delivered", "read"] },
+        "readAt": { "type": "string", "format": "date-time" },
+        "hiddenForSender": { "type": "boolean" },
+        "hiddenForSenderAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "chatId", "senderId", "type", "content", "createdAt"]
+    },
+    "OncePhotoPayload": {
+      "title": "OncePhotoPayload",
+      "description": "Isolated payload document storing the image data for an unopened one-time photo message",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 128 },
+        "chatId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "imageData": { "type": "string", "maxLength": 800000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "chatId", "senderId", "imageData", "createdAt"]
+    },
+    "MatchQueue": {
+      "title": "MatchQueue",
+      "description": "Queue entry for random anonymous chat matching",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 30 },
+        "district": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User report for inappropriate content or harassment",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "reportedUserId": { "type": "string", "maxLength": 128 },
+        "reportedUsername": { "type": "string", "maxLength": 30 },
+        "chatId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "reviewed", "dismissed", "action_taken"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reporterId", "reportedUserId", "reason", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "System announcement posted by administrator",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 100 },
+        "content": { "type": "string", "maxLength": 2000 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "content", "createdAt"]
+    },
+    "Follow": {
+      "title": "Follow",
+      "description": "One-sided follow relationship where followerUid follows targetUid",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260 },
+        "followerUid": { "type": "string", "maxLength": 128 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "followerUid", "targetUid", "createdAt"]
+    },
+    "UserStats": {
+      "title": "UserStats",
+      "description": "Isolated follower counters and visibility preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "followersCount": { "type": "number" },
+        "showFollowersCount": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "followersCount", "showFollowersCount", "updatedAt"]
+    },
+    "AnnouncementRead": {
+      "title": "AnnouncementRead",
+      "description": "Immutable per-user read record for a general system announcement",
+      "type": "object",
+      "properties": {
+        "announcementId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "readAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["announcementId", "userId", "readAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Targeted private notification sent by administrator to a specific user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "type": { "type": "string", "enum": ["admin_notice"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "readAt": { "type": "string", "format": "date-time" },
+        "isDismissed": { "type": "boolean" },
+        "dismissedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientUid", "senderUid", "title", "body", "type", "isRead", "createdAt"]
+    },
+    "AccountDeletionFeedback": {
+      "title": "AccountDeletionFeedback",
+      "description": "Anonymous non-PII account deletion reason feedback",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "Artık kullanmıyorum",
+            "İstediğim deneyimi bulamadım",
+            "Gizlilik endişelerim var",
+            "Teknik sorunlar yaşıyorum",
+            "Başka bir hesap kullanacağım",
+            "Diğer"
+          ]
+        },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reason", "createdAt"]
+    },
+    "BanAppeal": {
+      "title": "BanAppeal",
+      "description": "Appeal submitted by a banned user with immutable admin decision audit fields",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 50 },
+        "reason": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "decidedBy": { "type": "string", "maxLength": 128 },
+        "decidedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "username", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "BanAppealLock": {
+      "title": "BanAppealLock",
+      "description": "Permanent immutable per-user lock guaranteeing at most one ban appeal per account lifetime",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "appealId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "appealId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public anonymous profiles"
+    },
+    "/user_private/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user information and blocked users list"
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Enforcing unique usernames"
+    },
+    "/anonymous_aliases/{alias}": {
+      "schema": { "$ref": "#/entities/AnonymousAlias" },
+      "description": "Enforcing unique persistent fethiyeanonXXXXXX aliases"
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/Chat" },
+      "description": "Direct anonymous chat sessions"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages inside a chat room"
+    },
+    "/chats/{chatId}/messages/{messageId}/payload/{payloadId}": {
+      "schema": { "$ref": "#/entities/OncePhotoPayload" },
+      "description": "Isolated image payload for unopened one-time photos"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "User reports for moderation"
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Admin platform announcements"
+    },
+    "/follows/{followId}": {
+      "schema": { "$ref": "#/entities/Follow" },
+      "description": "One-sided private follow relationships"
+    },
+    "/user_stats/{userId}": {
+      "schema": { "$ref": "#/entities/UserStats" },
+      "description": "Isolated follower statistics and privacy controls"
+    },
+    "/user_private/{userId}/announcementReads/{announcementId}": {
+      "schema": { "$ref": "#/entities/AnnouncementRead" },
+      "description": "Per-user immutable read records for general announcements"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Admin-sent private notifications to individual users"
+    },
+    "/account_deletion_feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/AccountDeletionFeedback" },
+      "description": "Anonymous non-PII reason feedback submitted upon permanent account deletion"
+    },
+    "/ban_appeals/{appealId}": {
+      "schema": { "$ref": "#/entities/BanAppeal" },
+      "description": "Ban appeals submitted by suspended users and admin decision audit records"
+    },
+    "/ban_appeal_locks/{userId}": {
+      "schema": { "$ref": "#/entities/BanAppealLock" },
+      "description": "Permanent server-enforced lock limiting each user to a single ban appeal across account lifetime"
+    }
+  }
+}

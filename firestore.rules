@@ -1,0 +1,1710 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // "${followerUid}_${targetUid}" birleşik kimlik doğrulaması:
+    // Tam olarak iki parçadan oluşmalı, her parça geçerli bir UID olmalıdır.
+    function isValidFollowId(id) {
+      return id is string
+        && id.size() >= 3
+        && id.size() <= 257
+        && id.matches('^[a-zA-Z0-9_\\-]+$')
+        && id.split('_').size() == 2
+        && id.split('_')[0].size() > 0
+        && id.split('_')[0].size() <= 128
+        && id.split('_')[1].size() > 0
+        && id.split('_')[1].size() <= 128;
+    }
+
+    function isValidTimestampString(ts) {
+      return (ts is string
+        && ts.size() >= 20
+        && ts.size() <= 40
+        && ts.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$'))
+        || (ts is timestamp);
+    }
+
+    // Yalnızca Firebase Auth tarafından dijital olarak imzalanmış doğrulanmış yönetici hesabı
+    // NOT: Moderasyon ve genel yönetim içindir; /user_stats ve /follows koleksiyonlarında sayaç kurallarını aşamaz.
+    function isAdminUid(uid) {
+      return uid == 'v21ZV26ofah06zKqFlyaJPcwCo63';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && isAdminUid(request.auth.uid);
+    }
+
+    // Kalıcı olarak silinemeyen sistem/korunan hesaplar (admin + @fethiyeli)
+    function isProtectedAccountUid(uid) {
+      return uid == 'v21ZV26ofah06zKqFlyaJPcwCo63'
+        || uid == 'oGf21NV1VnaLH9k5JHc4aLlp7SD3';
+    }
+
+    // Sistem ve yönetim için ayrılmış kullanıcı adlarını (admin, yönetici, moderator vb.)
+    // normal kullanıcıların almasını engelleyen sunucu tarafı doğrulama.
+    function isReservedSystemUsername(uname) {
+      return uname is string && (
+        uname in [
+          'admin', 'ADMIN', 'Admin',
+          'administrator', 'ADMINISTRATOR',
+          'yönetici', 'YÖNETİCİ', 'Yönetici',
+          'yonetici', 'YONETICI', 'Yonetici',
+          'moderator', 'MODERATOR', 'Moderator',
+          'moderatör', 'MODERATÖR', 'Moderatör',
+          'mod', 'MOD', 'Mod',
+          'staff', 'STAFF', 'Staff',
+          'support', 'SUPPORT', 'Support',
+          'system', 'SYSTEM', 'System',
+          'owner', 'OWNER', 'Owner'
+        ]
+        || uname.lower() in [
+          'admin', 'administrator', 'yönetici', 'yonetici',
+          'moderator', 'moderatör', 'mod', 'staff', 'support', 'system', 'owner'
+        ]
+        || uname.lower().matches('.*(admin|administrator|moderator|moderatör|staff|support|system|owner|yonetici|yöneti.*ci).*')
+        || uname.lower().matches('(^|.*[_\\-])mod([_\\-0-9].*|$)')
+        || uname.lower().matches('^fethiyeanon.*')
+      );
+    }
+
+    function isValidAnonymousAlias(alias) {
+      return alias is string && alias.matches('^fethiyeanon[0-9]{4,8}$');
+    }
+
+    function adminNewUsernameDocId() {
+      return 'yönetici';
+    }
+
+    // Yalnızca doğrulanmış sabit yönetici hesabının (ADMIN_UID) alabildiği ayrılmış kullanıcı adları
+    function isAdminAllowedUsername(uname) {
+      return uname is string && uname in ['yönetici', 'YÖNETİCİ', 'admin'];
+    }
+
+    // user_private belge verisi üzerinden hesap silme kilidini okur (ek DB okuması yapmaz)
+    function isPrivateDataDeleting(privData) {
+      return ('deletionInProgress' in privData) && privData.deletionInProgress == true;
+    }
+
+    // user_private belge verisi üzerinden hedef UID engellemesini okur (ek DB okuması yapmaz)
+    function isPrivateDataBlocking(privData, targetUid) {
+      return ('blockedUserIds' in privData)
+        && privData.blockedUserIds is list
+        && targetUid in privData.blockedUserIds;
+    }
+
+    function currentTermsVersion() {
+      return '2026-11-29-v1';
+    }
+
+    function isPrivateDataTermsAccepted(privData) {
+      return ('termsAcceptedVersion' in privData)
+        && privData.termsAcceptedVersion is string
+        && privData.termsAcceptedVersion.size() <= 40
+        && privData.termsAcceptedVersion == currentTermsVersion()
+        && ('termsAcceptedAt' in privData)
+        && isValidTimestampString(privData.termsAcceptedAt);
+    }
+
+    function isValidOptionalTermsAcceptance(data) {
+      return (!('termsAcceptedVersion' in data) && !('termsAcceptedAt' in data))
+        || isPrivateDataTermsAccepted(data);
+    }
+
+    // Tek user_private belgesinden hem silme kilidini hem engel durumunu doğrular (ek DB okuması yapmaz)
+    function isPrivateDataReadyForChat(privData, partnerUid) {
+      return !isPrivateDataDeleting(privData)
+        && !isPrivateDataBlocking(privData, partnerUid);
+    }
+
+    function isPrivateDataReadyForChatWithTerms(privData, partnerUid) {
+      return isPrivateDataReadyForChat(privData, partnerUid)
+        && isPrivateDataTermsAccepted(privData);
+    }
+
+    // Hesap silme kilidinin sunucuda aktif olup olmadığını doğrular (max 2 okuma)
+    function isAccountDeletionInProgress(uid) {
+      return exists(/databases/$(database)/documents/user_private/$(uid))
+        && isPrivateDataDeleting(get(/databases/$(database)/documents/user_private/$(uid)).data);
+    }
+
+    // Tek user_private okuması ile hem silme kilidini hem karşı taraf engelini doğrular (max 2 okuma)
+    function isParticipantPrivateReadyForChat(uid, partnerUid) {
+      return !exists(/databases/$(database)/documents/user_private/$(uid))
+        || isPrivateDataReadyForChat(
+          get(/databases/$(database)/documents/user_private/$(uid)).data,
+          partnerUid
+        );
+    }
+
+    // 1'e 1 sohbette iki katılımcının da aktif profile sahip olduğunu ve silme sürecinde olmadığını doğrular (max 6 okuma)
+    function areAllChatParticipantsActive(chatData) {
+      return chatData.participantIds is list
+        && chatData.participantIds.size() == 2
+        && isValidId(chatData.participantIds[0])
+        && isValidId(chatData.participantIds[1])
+        && exists(/databases/$(database)/documents/users/$(chatData.participantIds[0]))
+        && exists(/databases/$(database)/documents/users/$(chatData.participantIds[1]))
+        && !isAccountDeletionInProgress(chatData.participantIds[0])
+        && !isAccountDeletionInProgress(chatData.participantIds[1]);
+    }
+
+    // Kullanıcının özel engelleme listesinde hedef UID'nin bulunup bulunmadığını doğrular (max 2 okuma)
+    function isUserBlockedInPrivate(blockerUid, targetUid) {
+      return exists(/databases/$(database)/documents/user_private/$(blockerUid))
+        && isPrivateDataBlocking(get(/databases/$(database)/documents/user_private/$(blockerUid)).data, targetUid);
+    }
+
+    // Sohbet belgesinde belirli bir kullanıcının engel kaydı olup olmadığını güvenli biçimde okur
+    function isUidInBlockedBy(chatData, uid) {
+      return ('blockedByUserIds' in chatData)
+        && chatData.blockedByUserIds is list
+        && uid in chatData.blockedByUserIds;
+    }
+
+    // İki katılımcı arasında (sohbet belgesi veya user_private üzerinden) herhangi bir engelleme olup olmadığını denetler (max 4 okuma)
+    function isChatBlockedByData(chatData) {
+      return (
+        ('blockedByUserIds' in chatData)
+        && chatData.blockedByUserIds is list
+        && chatData.blockedByUserIds.size() > 0
+      ) || (
+        chatData.participantIds is list
+        && chatData.participantIds.size() == 2
+        && (
+          isUserBlockedInPrivate(chatData.participantIds[0], chatData.participantIds[1])
+          || isUserBlockedInPrivate(chatData.participantIds[1], chatData.participantIds[0])
+        )
+      );
+    }
+
+    function isCallerPrivateReadyWithTerms(uid, partnerUid) {
+      return exists(/databases/$(database)/documents/user_private/$(uid))
+        && isPrivateDataReadyForChatWithTerms(
+          get(/databases/$(database)/documents/user_private/$(uid)).data,
+          partnerUid
+        );
+    }
+
+    // Birleşik denetim + güncel Kullanım Şartları kabulü: İşlemi yapan katılımcının user_private belgesinde
+    // güncel termsAcceptedVersion ve termsAcceptedAt bulunmalıdır (TOTAL MAX 6 OKUMA)
+    function isChatParticipantsActiveAndUnblockedForCaller(chatData, callerUid) {
+      return chatData.participantIds is list
+        && chatData.participantIds.size() == 2
+        && isValidId(chatData.participantIds[0])
+        && isValidId(chatData.participantIds[1])
+        && callerUid in chatData.participantIds
+        && (!('blockedByUserIds' in chatData) || !(chatData.blockedByUserIds is list) || chatData.blockedByUserIds.size() == 0)
+        && exists(/databases/$(database)/documents/users/$(chatData.participantIds[0]))
+        && exists(/databases/$(database)/documents/users/$(chatData.participantIds[1]))
+        && isCallerPrivateReadyWithTerms(callerUid, getOtherParticipantUid(chatData.participantIds, callerUid));
+    }
+
+    // Yalnızca işlemi yapan katılımcının kendi UID'sini blockedByUserIds içinde değiştirebildiğini doğrular
+    function isValidBlockedByUpdate(existingData, incomingData, callerUid) {
+      return existingData.participantIds is list
+        && existingData.participantIds.size() == 2
+        && callerUid in existingData.participantIds
+        && ('blockedByUserIds' in incomingData)
+        && incomingData.blockedByUserIds is list
+        && incomingData.blockedByUserIds.size() <= 2
+        && existingData.participantIds.hasAll(incomingData.blockedByUserIds)
+        && (incomingData.blockedByUserIds.size() < 2 || incomingData.blockedByUserIds[0] != incomingData.blockedByUserIds[1])
+        && (
+          existingData.participantIds[0] == callerUid
+          || isUidInBlockedBy(incomingData, existingData.participantIds[0]) == isUidInBlockedBy(existingData, existingData.participantIds[0])
+        )
+        && (
+          existingData.participantIds[1] == callerUid
+          || isUidInBlockedBy(incomingData, existingData.participantIds[1]) == isUidInBlockedBy(existingData, existingData.participantIds[1])
+        );
+    }
+
+    // Sohbet katılımcılarından karşı tarafın UID'sini döner (participantIds.size() == 2 ve callerUid in participantIds doğrulanmış olmalı)
+    function getOtherParticipantUid(participantIds, callerUid) {
+      return participantIds[0] == callerUid ? participantIds[1] : participantIds[0];
+    }
+
+    // Sohbete özel anonim kimlik nesnesinin (alias, avatarColor, avatarIcon, createdAt)
+    // tür ve biçim geçerliliğini statik olarak doğrular
+    function isValidChatAnonIdentityShape(entry) {
+      return entry is map
+        && entry.keys().hasAll(['alias', 'avatarColor', 'avatarIcon', 'createdAt'])
+        && entry.keys().hasOnly(['alias', 'avatarColor', 'avatarIcon', 'createdAt'])
+        && isValidAnonymousAlias(entry.alias)
+        && entry.avatarColor is string && entry.avatarColor.size() > 0 && entry.avatarColor.size() <= 40
+        && entry.avatarIcon is string && entry.avatarIcon.size() > 0 && entry.avatarIcon.size() <= 40
+        && isValidTimestampString(entry.createdAt);
+    }
+
+    function isUidRevealedInChat(chatData, uid) {
+      return ('profileRevealedBy' in chatData)
+        && chatData.profileRevealedBy is map
+        && (uid in chatData.profileRevealedBy)
+        && chatData.profileRevealedBy[uid] == true;
+    }
+
+    function isPartnerRevealPreserved(existingData, incomingData, partnerUid) {
+      return (
+        isUidRevealedInChat(existingData, partnerUid)
+        && isUidRevealedInChat(incomingData, partnerUid)
+      ) || (
+        !isUidRevealedInChat(existingData, partnerUid)
+        && (
+          !('profileRevealedBy' in incomingData)
+          || !(incomingData.profileRevealedBy is map)
+          || !(partnerUid in incomingData.profileRevealedBy)
+          || (
+            ('profileRevealedBy' in existingData)
+            && existingData.profileRevealedBy is map
+            && (partnerUid in existingData.profileRevealedBy)
+            && incomingData.profileRevealedBy[partnerUid] == existingData.profileRevealedBy[partnerUid]
+          )
+        )
+      );
+    }
+
+    function isPartnerRevealAtPreserved(existingData, incomingData, partnerUid) {
+      return (
+        ('profileRevealAt' in existingData)
+        && existingData.profileRevealAt is map
+        && (partnerUid in existingData.profileRevealAt)
+        && ('profileRevealAt' in incomingData)
+        && incomingData.profileRevealAt is map
+        && (partnerUid in incomingData.profileRevealAt)
+        && incomingData.profileRevealAt[partnerUid] == existingData.profileRevealAt[partnerUid]
+      ) || (
+        (!('profileRevealAt' in existingData) || !(existingData.profileRevealAt is map) || !(partnerUid in existingData.profileRevealAt))
+        && (!('profileRevealAt' in incomingData) || !(incomingData.profileRevealAt is map) || !(partnerUid in incomingData.profileRevealAt))
+      );
+    }
+
+    function isProfileRequestEntryPreserved(existingData, incomingData, ownerUid) {
+      return (
+        ('profileRequests' in existingData)
+        && existingData.profileRequests is map
+        && (ownerUid in existingData.profileRequests)
+        && ('profileRequests' in incomingData)
+        && incomingData.profileRequests is map
+        && (ownerUid in incomingData.profileRequests)
+        && incomingData.profileRequests[ownerUid] == existingData.profileRequests[ownerUid]
+      ) || (
+        (!('profileRequests' in existingData) || !(existingData.profileRequests is map) || !(ownerUid in existingData.profileRequests))
+        && (!('profileRequests' in incomingData) || !(incomingData.profileRequests is map) || !(ownerUid in incomingData.profileRequests))
+      );
+    }
+
+    function isValidPendingRequestCreate(reqEntry, requesterUid, targetUid) {
+      return reqEntry is map
+        && reqEntry.keys().hasAll(['requesterUid', 'targetUid', 'status', 'createdAt'])
+        && reqEntry.keys().hasOnly(['requesterUid', 'targetUid', 'status', 'createdAt'])
+        && reqEntry.requesterUid == requesterUid
+        && reqEntry.targetUid == targetUid
+        && reqEntry.status == 'pending'
+        && isValidTimestampString(reqEntry.createdAt);
+    }
+
+    function isValidRequestResponse(existingReq, incomingReq, requesterUid, targetUid) {
+      return existingReq is map
+        && incomingReq is map
+        && ('requesterUid' in existingReq)
+        && ('targetUid' in existingReq)
+        && ('status' in existingReq)
+        && ('createdAt' in existingReq)
+        && existingReq.requesterUid == requesterUid
+        && existingReq.targetUid == targetUid
+        && existingReq.status == 'pending'
+        && incomingReq.keys().hasAll(['requesterUid', 'targetUid', 'status', 'createdAt', 'respondedAt'])
+        && incomingReq.keys().hasOnly(['requesterUid', 'targetUid', 'status', 'createdAt', 'respondedAt'])
+        && incomingReq.requesterUid == existingReq.requesterUid
+        && incomingReq.targetUid == existingReq.targetUid
+        && isValidTimestampString(incomingReq.createdAt)
+        && incomingReq.status in ['accepted', 'rejected']
+        && isValidTimestampString(incomingReq.respondedAt);
+    }
+
+    function isOwnProfileRevealValid(existingData, incomingData, callerUid, partnerUid) {
+      return !isUidRevealedInChat(existingData, callerUid)
+        && ('profileRevealedBy' in incomingData)
+        && incomingData.profileRevealedBy is map
+        && existingData.participantIds.hasAll(incomingData.profileRevealedBy.keys())
+        && (callerUid in incomingData.profileRevealedBy)
+        && incomingData.profileRevealedBy[callerUid] == true
+        && isPartnerRevealPreserved(existingData, incomingData, partnerUid)
+        && ('profileRevealAt' in incomingData)
+        && incomingData.profileRevealAt is map
+        && existingData.participantIds.hasAll(incomingData.profileRevealAt.keys())
+        && (callerUid in incomingData.profileRevealAt)
+        && isValidTimestampString(incomingData.profileRevealAt[callerUid])
+        && isPartnerRevealAtPreserved(existingData, incomingData, partnerUid);
+    }
+
+    function isValidProfileRequestStatusResponse(existingData, incomingData, callerUid, otherUid, expectedStatus) {
+      return ('profileRequests' in existingData)
+        && existingData.profileRequests is map
+        && (otherUid in existingData.profileRequests)
+        && ('profileRequests' in incomingData)
+        && incomingData.profileRequests is map
+        && existingData.participantIds.hasAll(incomingData.profileRequests.keys())
+        && (otherUid in incomingData.profileRequests)
+        && isValidRequestResponse(
+          existingData.profileRequests[otherUid],
+          incomingData.profileRequests[otherUid],
+          otherUid,
+          callerUid
+        )
+        && incomingData.profileRequests[otherUid].status == expectedStatus;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // /user_stats/{userId} katı şema, alan listesi, tür ve değer aralığı doğrulaması
+    function isValidUserStats(data, userId) {
+      return data.keys().hasAll(['userId', 'followersCount', 'showFollowersCount', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'followersCount', 'showFollowersCount', 'updatedAt'])
+        && data.userId is string
+        && data.userId == userId
+        && data.followersCount is int
+        && data.followersCount >= 0
+        && data.followersCount <= 100000000
+        && data.showFollowersCount is bool
+        && isValidTimestampString(data.updatedAt);
+    }
+
+    // /follows/{followId} katı şema, alan listesi, tür ve kimlik tutarlılığı doğrulaması
+    function isValidFollow(data, followId) {
+      return data.keys().hasAll(['id', 'followerUid', 'targetUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'followerUid', 'targetUid', 'createdAt'])
+        && data.id is string
+        && data.id == followId
+        && data.followerUid is string
+        && isValidId(data.followerUid)
+        && data.targetUid is string
+        && isValidId(data.targetUid)
+        && data.followerUid != data.targetUid
+        && followId == data.followerUid + '_' + data.targetUid
+        && isValidTimestampString(data.createdAt);
+    }
+
+    // /user_private/{userId}/announcementReads/{announcementId} şema doğrulaması
+    function isValidAnnouncementRead(data, userId, announcementId) {
+      return data.keys().hasAll(['announcementId', 'userId', 'readAt'])
+        && data.keys().hasOnly(['announcementId', 'userId', 'readAt'])
+        && data.announcementId is string
+        && data.announcementId == announcementId
+        && data.userId is string
+        && data.userId == userId
+        && isValidTimestampString(data.readAt);
+    }
+
+    // /notifications/{notificationId} katı şema doğrulaması
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'recipientUid', 'senderUid', 'title', 'body', 'type', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['id', 'recipientUid', 'senderUid', 'title', 'body', 'type', 'isRead', 'createdAt', 'readAt', 'isDismissed', 'dismissedAt'])
+        && data.id is string
+        && isValidId(data.id)
+        && data.recipientUid is string
+        && isValidId(data.recipientUid)
+        && data.senderUid is string
+        && data.senderUid == 'v21ZV26ofah06zKqFlyaJPcwCo63'
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 1000
+        && data.type is string
+        && data.type in ['admin_notice']
+        && data.isRead is bool
+        && isValidTimestampString(data.createdAt)
+        && (!('readAt' in data) || isValidTimestampString(data.readAt))
+        && (!('isDismissed' in data) || data.isDismissed is bool)
+        && (!('dismissedAt' in data) || isValidTimestampString(data.dismissedAt));
+    }
+
+    // /account_deletion_feedback/{feedbackId} kişisel veri içermeyen anonim silme nedeni şeması
+    function isValidDeletionFeedback(data, feedbackId) {
+      return data.keys().hasAll(['id', 'reason', 'createdAt'])
+        && data.keys().hasOnly(['id', 'reason', 'details', 'createdAt'])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == feedbackId
+        && data.reason is string
+        && data.reason in [
+          'Artık kullanmıyorum',
+          'İstediğim deneyimi bulamadım',
+          'Gizlilik endişelerim var',
+          'Teknik sorunlar yaşıyorum',
+          'Başka bir hesap kullanacağım',
+          'Diğer'
+        ]
+        && (!('details' in data) || (data.details is string && data.details.size() <= 500))
+        && isValidTimestampString(data.createdAt);
+    }
+
+    // /ban_appeals/{appealId} katı şema, uzunluk ve durum doğrulaması
+    function isValidBanAppeal(data, appealId) {
+      return data.keys().hasAll(['id', 'userId', 'username', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'username',
+          'reason',
+          'status',
+          'createdAt',
+          'updatedAt',
+          'adminNote',
+          'decidedBy',
+          'decidedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == appealId
+        && data.userId is string
+        && isValidId(data.userId)
+        && !isAdminUid(data.userId)
+        && data.username is string
+        && data.username.size() >= 1
+        && data.username.size() <= 50
+        && data.reason is string
+        && data.reason.size() >= 10
+        && data.reason.size() <= 1000
+        && data.status is string
+        && data.status in ['pending', 'accepted', 'rejected']
+        && isValidTimestampString(data.createdAt)
+        && isValidTimestampString(data.updatedAt)
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500))
+        && (!('decidedBy' in data) || (data.decidedBy is string && isAdminUid(data.decidedBy)))
+        && (!('decidedAt' in data) || isValidTimestampString(data.decidedAt));
+    }
+
+    // /ban_appeal_locks/{userId} tek aktif itiraz kilidi şema doğrulaması
+    function isValidBanAppealLock(data, userId) {
+      return data.keys().hasAll(['userId', 'appealId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'appealId', 'createdAt'])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && !isAdminUid(userId)
+        && data.appealId is string
+        && isValidId(data.appealId)
+        && isValidTimestampString(data.createdAt);
+    }
+
+    // /chats/{chatId}/messages/{messageId} oluşturma şeması (metin, ses, sohbette tutulan veya tek seferlik fotoğraf)
+    function isValidChatMessageCreate(data, chatId, messageId) {
+      return data.keys().hasAll(['chatId', 'senderId', 'type', 'content', 'createdAt', 'status'])
+        && data.keys().hasOnly([
+          'chatId',
+          'senderId',
+          'type',
+          'content',
+          'audioDuration',
+          'photoMode',
+          'photoSource',
+          'onceState',
+          'createdAt',
+          'status'
+        ])
+        && data.chatId is string
+        && data.chatId == chatId
+        && data.senderId is string
+        && data.senderId == request.auth.uid
+        && data.type is string
+        && data.type in ['text', 'photo', 'audio', 'system']
+        && data.content is string
+        && data.content.size() <= 800000
+        && (!('audioDuration' in data) || (data.audioDuration is number && data.audioDuration >= 0 && data.audioDuration <= 600))
+        && isValidTimestampString(data.createdAt)
+        && data.status is string
+        && data.status == 'sent'
+        && (
+          (
+            data.type != 'photo'
+            && !('photoMode' in data)
+            && !('photoSource' in data)
+            && !('onceState' in data)
+          )
+          ||
+          (
+            data.type == 'photo'
+            && (!('photoSource' in data) || (data.photoSource is string && data.photoSource in ['camera', 'gallery']))
+            && (
+              (
+                (!('photoMode' in data) || data.photoMode == 'keep')
+                && !('onceState' in data)
+                && data.content.size() > 0
+              )
+              ||
+              (
+                ('photoMode' in data)
+                && data.photoMode == 'once'
+                && data.content == ''
+                && ('onceState' in data)
+                && data.onceState == 'unopened'
+                && existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)/payload/data)
+              )
+            )
+          )
+        );
+    }
+
+    // /chats/{chatId}/messages/{messageId}/payload/data izole tek seferlik fotoğraf verisi doğrulaması
+    function isValidOncePhotoPayload(data, chatId, messageId) {
+      return data.keys().hasAll(['messageId', 'chatId', 'senderId', 'imageData', 'createdAt'])
+        && data.keys().hasOnly(['messageId', 'chatId', 'senderId', 'imageData', 'createdAt'])
+        && data.messageId is string
+        && data.messageId == messageId
+        && data.chatId is string
+        && data.chatId == chatId
+        && data.senderId is string
+        && data.senderId == request.auth.uid
+        && data.imageData is string
+        && data.imageData.size() > 0
+        && data.imageData.size() <= 800000
+        && isValidTimestampString(data.createdAt);
+    }
+
+    // Mesaj oluşturma için sohbet belgesini tek okumada doğrular (max 7 okuma)
+    function isChatReadyForMessageCreate(chatData, callerUid, msgType) {
+      return callerUid in chatData.participantIds
+        && (!('status' in chatData) || chatData.status != 'closed')
+        && (msgType != 'photo' || chatData.hasRecipientReplied == true || chatData.starterUserId != callerUid)
+        && isChatParticipantsActiveAndUnblockedForCaller(chatData, callerUid);
+    }
+
+    // Mesaj güncelleme için sohbet + dal doğrulamasını tek chats get() okumasıyla yapar (max 9 okuma)
+    function isValidMessageUpdateWithChat(chatData, existingData, incomingData, chatId, messageId, callerUid) {
+      return callerUid in chatData.participantIds
+        && (!('status' in chatData) || chatData.status != 'closed')
+        && (
+          // Dal 1: Teslim edildi / okundu bilgisi güncellemesi (engelli sohbette veya şartlar kabul edilmeden yapılamaz)
+          (
+            isChatParticipantsActiveAndUnblockedForCaller(chatData, callerUid)
+            && incomingData.diff(existingData).affectedKeys().hasOnly(['status', 'readAt'])
+            && (!('status' in incomingData) || incomingData.status in ['delivered', 'read'])
+            && (!('readAt' in incomingData) || isValidTimestampString(incomingData.readAt))
+          )
+          ||
+          // Dal 2: Tek Seferlik Fotoğrafın alıcı tarafından atomik ve tek yönlü olarak 'viewed' yapılması
+          (
+            areAllChatParticipantsActive(chatData)
+            && existingData.type == 'photo'
+            && ('photoMode' in existingData)
+            && existingData.photoMode == 'once'
+            && ('onceState' in existingData)
+            && existingData.onceState == 'unopened'
+            && callerUid != existingData.senderId
+            && incomingData.diff(existingData).affectedKeys().hasOnly(['onceState', 'openedAt', 'openedBy'])
+            && ('onceState' in incomingData)
+            && incomingData.onceState == 'viewed'
+            && ('openedAt' in incomingData)
+            && isValidTimestampString(incomingData.openedAt)
+            && ('openedBy' in incomingData)
+            && incomingData.openedBy == callerUid
+            && exists(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)/payload/data)
+            && !existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)/payload/data)
+          )
+          ||
+          // Dal 3: Gönderenin kendi mesajını yalnızca kendisi için gizlemesi (Benden Sil - tek yönlü)
+          (
+            areAllChatParticipantsActive(chatData)
+            && callerUid == existingData.senderId
+            && (!('hiddenForSender' in existingData) || existingData.hiddenForSender != true)
+            && incomingData.diff(existingData).affectedKeys().hasOnly(['hiddenForSender', 'hiddenForSenderAt'])
+            && ('hiddenForSender' in incomingData)
+            && incomingData.hiddenForSender == true
+            && ('hiddenForSenderAt' in incomingData)
+            && isValidTimestampString(incomingData.hiddenForSenderAt)
+          )
+        );
+    }
+
+    function isUnopenedOnceMessageForViewer(msgData, callerUid) {
+      return msgData.type == 'photo'
+        && ('photoMode' in msgData)
+        && msgData.photoMode == 'once'
+        && ('onceState' in msgData)
+        && msgData.onceState == 'unopened'
+        && callerUid != msgData.senderId;
+    }
+
+    function isChatReadyForOncePayloadGet(chatData, chatId, messageId, callerUid) {
+      return callerUid in chatData.participantIds
+        && (!('status' in chatData) || chatData.status != 'closed')
+        && areAllChatParticipantsActive(chatData)
+        && exists(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId))
+        && isUnopenedOnceMessageForViewer(
+          get(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)).data,
+          callerUid
+        );
+    }
+
+    function isUnopenedOnceMessageForSenderCreate(msgData, callerUid) {
+      return msgData.senderId == callerUid
+        && msgData.type == 'photo'
+        && ('photoMode' in msgData)
+        && msgData.photoMode == 'once'
+        && ('onceState' in msgData)
+        && msgData.onceState == 'unopened';
+    }
+
+    function isChatReadyForOncePayloadCreate(chatData, chatId, messageId, callerUid) {
+      return callerUid in chatData.participantIds
+        && (!('status' in chatData) || chatData.status != 'closed')
+        && !exists(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId))
+        && existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId))
+        && isUnopenedOnceMessageForSenderCreate(
+          getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)).data,
+          callerUid
+        );
+    }
+
+    function isMessageDocUnopenedFromOther(msgData, callerUid) {
+      return callerUid != msgData.senderId
+        && ('onceState' in msgData)
+        && msgData.onceState == 'unopened';
+    }
+
+    function isMessageDocAfterViewed(msgData) {
+      return ('onceState' in msgData)
+        && msgData.onceState == 'viewed';
+    }
+
+    // Public User Profiles
+    match /users/{userId} {
+      // Doğrulanmamış kullanıcı YALNIZCA kendi profilini okuyabilir.
+      // Diğer kullanıcıların profillerini okumak için e-posta doğrulanmış olmalıdır:
+      allow get: if isValidId(userId) && (
+        (isSignedIn() && request.auth.uid == userId) || isVerifiedUser() || isAdmin()
+      );
+      allow list: if isVerifiedUser();
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId
+                    && !isAccountDeletionInProgress(request.auth.uid)
+                    && incoming().uid == userId
+                    && incoming().username is string && incoming().username.size() >= 3 && incoming().username.size() <= 30
+                    && (isAdmin() || !isReservedSystemUsername(incoming().username))
+                    && !('followersCount' in incoming());
+      allow update: if isSignedIn() && isValidId(userId) && (
+        isAdmin() || (
+          request.auth.uid == userId
+          && !isAccountDeletionInProgress(request.auth.uid)
+          && incoming().uid == existing().uid
+          && incoming().username == existing().username
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'fethiyeDistrict', 'avatarColor', 'avatarIcon', 'bio', 'isGhostMode', 'lastSeen', 'followersCount', 'showInDiscover'])
+          // followersCount alanı güncelleniyorsa, YALNIZCA silinmesine (deleteField) izin verilir; yeni değer yazılamaz:
+          && (
+            !incoming().diff(existing()).affectedKeys().hasAny(['followersCount'])
+            || !('followersCount' in incoming())
+          )
+          && (!('showInDiscover' in incoming()) || incoming().showInDiscover is bool)
+        )
+      );
+      allow delete: if isValidId(userId)
+                    && !isProtectedAccountUid(userId)
+                    && (
+                      isAdmin()
+                      || (
+                        isVerifiedUser()
+                        && request.auth.uid == userId
+                        && exists(/databases/$(database)/documents/user_private/$(userId))
+                        && existsAfter(/databases/$(database)/documents/user_private/$(userId))
+                        && ('deletionInProgress' in getAfter(/databases/$(database)/documents/user_private/$(userId)).data)
+                        && getAfter(/databases/$(database)/documents/user_private/$(userId)).data.deletionInProgress == true
+                        && !existsAfter(/databases/$(database)/documents/user_stats/$(userId))
+                      )
+                    );
+    }
+
+    // Private User Information (PII Isolation)
+    match /user_private/{userId} {
+      allow read: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(userId) && (
+        isAdmin() || (
+          request.auth.uid == userId
+          && incoming().uid == userId
+          && !incoming().keys().hasAny([
+            'deletionInProgress',
+            'deletionStartedAt',
+            'deletionReason',
+            'deletionDetails',
+            'deletionFeedbackSaved'
+          ])
+          && (
+            !('blockedUserIds' in incoming())
+            || (
+              incoming().blockedUserIds is list
+              && !('v21ZV26ofah06zKqFlyaJPcwCo63' in incoming().blockedUserIds)
+            )
+          )
+          && incoming().keys().hasOnly([
+            'uid',
+            'email',
+            'blockedUserIds',
+            'blockedUserMeta',
+            'hiddenChatIds',
+            'lastReadTimes',
+            'showReadReceipts',
+            'isFrozen',
+            'frozenAt',
+            'frozenPrevShowInDiscover',
+            'frozenPrevGhostMode',
+            'reactivatedAt',
+            'anonymousAlias',
+            'anonymousAvatarColor',
+            'anonymousAvatarIcon',
+            'termsAcceptedVersion',
+            'termsAcceptedAt',
+            'updatedAt'
+          ])
+          && (!('blockedUserMeta' in incoming()) || (incoming().blockedUserMeta is map && incoming().blockedUserMeta.size() <= 50))
+          && (
+            !('anonymousAlias' in incoming())
+            || (
+              isValidAnonymousAlias(incoming().anonymousAlias)
+              && existsAfter(/databases/$(database)/documents/anonymous_aliases/$(incoming().anonymousAlias))
+              && getAfter(/databases/$(database)/documents/anonymous_aliases/$(incoming().anonymousAlias)).data.uid == userId
+            )
+          )
+          && (!('anonymousAvatarColor' in incoming()) || (incoming().anonymousAvatarColor is string && incoming().anonymousAvatarColor.size() <= 40))
+          && (!('anonymousAvatarIcon' in incoming()) || (incoming().anonymousAvatarIcon is string && incoming().anonymousAvatarIcon.size() <= 40))
+          && isValidOptionalTermsAcceptance(incoming())
+        )
+      );
+
+      allow update: if isSignedIn() && isValidId(userId) && (
+        isAdmin() || (
+          request.auth.uid == userId
+          && incoming().uid == existing().uid
+          && (
+            // Dal 1: Normal gizlilik, engelleme, okundu bilgisi, tek seferlik anonim kimlik atama ve hesap dondurma/etkinleştirme
+            (
+              (!('deletionInProgress' in existing()) || existing().deletionInProgress != true)
+              && (
+                !incoming().diff(existing()).affectedKeys().hasAny(['blockedUserIds'])
+                || (
+                  'blockedUserIds' in incoming()
+                  && incoming().blockedUserIds is list
+                  && (
+                    !('v21ZV26ofah06zKqFlyaJPcwCo63' in incoming().blockedUserIds)
+                    || (
+                      ('blockedUserIds' in existing())
+                      && existing().blockedUserIds is list
+                      && ('v21ZV26ofah06zKqFlyaJPcwCo63' in existing().blockedUserIds)
+                    )
+                  )
+                )
+              )
+              && (
+                !incoming().diff(existing()).affectedKeys().hasAny(['anonymousAlias', 'anonymousAvatarColor', 'anonymousAvatarIcon'])
+                || (
+                  (!('anonymousAlias' in existing()) || !isValidAnonymousAlias(existing().anonymousAlias))
+                  && 'anonymousAlias' in incoming()
+                  && isValidAnonymousAlias(incoming().anonymousAlias)
+                  && existsAfter(/databases/$(database)/documents/anonymous_aliases/$(incoming().anonymousAlias))
+                  && getAfter(/databases/$(database)/documents/anonymous_aliases/$(incoming().anonymousAlias)).data.uid == userId
+                  && (!('anonymousAvatarColor' in incoming()) || (incoming().anonymousAvatarColor is string && incoming().anonymousAvatarColor.size() <= 40))
+                  && (!('anonymousAvatarIcon' in incoming()) || (incoming().anonymousAvatarIcon is string && incoming().anonymousAvatarIcon.size() <= 40))
+                )
+              )
+              && (
+                !incoming().diff(existing()).affectedKeys().hasAny(['termsAcceptedVersion', 'termsAcceptedAt'])
+                || (
+                  !isPrivateDataTermsAccepted(existing())
+                  && isPrivateDataTermsAccepted(incoming())
+                )
+              )
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'uid',
+                'email',
+                'blockedUserIds',
+                'blockedUserMeta',
+                'hiddenChatIds',
+                'lastReadTimes',
+                'showReadReceipts',
+                'isFrozen',
+                'frozenAt',
+                'frozenPrevShowInDiscover',
+                'frozenPrevGhostMode',
+                'reactivatedAt',
+                'anonymousAlias',
+                'anonymousAvatarColor',
+                'anonymousAvatarIcon',
+                'termsAcceptedVersion',
+                'termsAcceptedAt',
+                'updatedAt'
+              ])
+              && (!('blockedUserMeta' in incoming()) || (incoming().blockedUserMeta is map && incoming().blockedUserMeta.size() <= 50))
+            )
+            ||
+            // Dal 2: Aşama 1 — Yalnızca users/{uid} belgesinin aynı batch'te silinmesiyle silme kilidini başlatma
+            (
+              isVerifiedUser()
+              && !isProtectedAccountUid(userId)
+              && (!('deletionInProgress' in existing()) || existing().deletionInProgress != true)
+              && exists(/databases/$(database)/documents/users/$(userId))
+              && !existsAfter(/databases/$(database)/documents/users/$(userId))
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'deletionInProgress',
+                'deletionStartedAt',
+                'deletionReason',
+                'deletionDetails',
+                'updatedAt'
+              ])
+              && 'deletionInProgress' in incoming()
+              && incoming().deletionInProgress == true
+              && 'deletionStartedAt' in incoming()
+              && isValidTimestampString(incoming().deletionStartedAt)
+              && 'deletionReason' in incoming()
+              && incoming().deletionReason in [
+                'Artık kullanmıyorum',
+                'İstediğim deneyimi bulamadım',
+                'Gizlilik endişelerim var',
+                'Teknik sorunlar yaşıyorum',
+                'Başka bir hesap kullanacağım',
+                'Diğer'
+              ]
+              && (!('deletionDetails' in incoming()) || (incoming().deletionDetails is string && incoming().deletionDetails.size() <= 500))
+              && 'updatedAt' in incoming()
+              && isValidTimestampString(incoming().updatedAt)
+            )
+            ||
+            // Dal 3: Aşama 2 — Yalnızca aktif silme sırasında geri bildirim bayrağını tek yönlü true yapma
+            (
+              isVerifiedUser()
+              && !isProtectedAccountUid(userId)
+              && ('deletionInProgress' in existing())
+              && existing().deletionInProgress == true
+              && (!('deletionFeedbackSaved' in existing()) || existing().deletionFeedbackSaved != true)
+              && !exists(/databases/$(database)/documents/users/$(userId))
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'deletionFeedbackSaved',
+                'updatedAt'
+              ])
+              && 'deletionFeedbackSaved' in incoming()
+              && incoming().deletionFeedbackSaved == true
+              && 'updatedAt' in incoming()
+              && isValidTimestampString(incoming().updatedAt)
+            )
+          )
+        )
+      );
+
+      allow delete: if isSignedIn()
+                    && isValidId(userId)
+                    && !isProtectedAccountUid(userId)
+                    && (
+                      isAdmin()
+                      || (
+                        isVerifiedUser()
+                        && request.auth.uid == userId
+                        && !exists(/databases/$(database)/documents/users/$(userId))
+                        && isAccountDeletionInProgress(userId)
+                      )
+                    );
+
+      // Genel duyuru okunma kayıtları (oluşturulduktan sonra değiştirilemez)
+      match /announcementReads/{announcementId} {
+        allow get: if isVerifiedUser()
+                   && isValidId(userId)
+                   && isValidId(announcementId)
+                   && (request.auth.uid == userId || isAdmin());
+
+        allow list: if isVerifiedUser()
+                    && isValidId(userId)
+                    && (
+                      (request.auth.uid == userId && resource.data.userId == request.auth.uid)
+                      || isAdmin()
+                    );
+
+        allow create: if isVerifiedUser()
+                      && isValidId(userId)
+                      && isValidId(announcementId)
+                      && request.auth.uid == userId
+                      && !isAccountDeletionInProgress(userId)
+                      && isValidAnnouncementRead(incoming(), userId, announcementId)
+                      && exists(/databases/$(database)/documents/announcements/$(announcementId));
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId)
+                      && isValidId(announcementId)
+                      && (
+                        isAdmin()
+                        || (
+                          isVerifiedUser()
+                          && request.auth.uid == userId
+                          && !isProtectedAccountUid(userId)
+                          && !exists(/databases/$(database)/documents/users/$(userId))
+                          && isAccountDeletionInProgress(userId)
+                        )
+                      );
+      }
+    }
+
+    // Isolated Follower Counter & Visibility Settings (NO Admin Bypass)
+    match /user_stats/{userId} {
+      // OKUMA (GET):
+      // - Belge sahibi kendi belgesini okuyabilir.
+      // - Başka kullanıcılar YALNIZCA belge mevcutsa VE showFollowersCount == true ise okuyabilir.
+      // - Yönetici dahil hiç kimse gizli sayacı doğrudan SDK ile okuyamaz.
+      allow get: if isValidId(userId) && (
+        (isSignedIn() && request.auth.uid == userId)
+        || (isVerifiedUser() && resource != null && resource.data.showFollowersCount == true)
+      );
+
+      // Toplu listeleme ve sorgulama tamamen kapalıdır
+      allow list: if false;
+
+      // OLUŞTURMA (CREATE): Yönetici istisnası YOKTUR; 2 meşru yol:
+      allow create: if isValidId(userId)
+                    && isValidUserStats(incoming(), userId)
+                    && exists(/databases/$(database)/documents/users/$(userId))
+                    && !isAccountDeletionInProgress(userId)
+                    && (
+                      // Yol A: Kullanıcı kendi istatistik belgesini ilk kez başlatıyor:
+                      (
+                        isSignedIn()
+                        && request.auth.uid == userId
+                        && incoming().showFollowersCount == true
+                        && (
+                          // 1. Yeni kullanıcılar 0 ile başlar
+                          incoming().followersCount == 0
+                          // 2. VEYA eski kullanıcının /users/{userId} belgesindeki mevcut sayacı kayıpsız aktarılır:
+                          || (
+                            'followersCount' in get(/databases/$(database)/documents/users/$(userId)).data
+                            && get(/databases/$(database)/documents/users/$(userId)).data.followersCount is int
+                            && incoming().followersCount == get(/databases/$(database)/documents/users/$(userId)).data.followersCount
+                          )
+                        )
+                      ) ||
+                      // Yol B: Başka kullanıcı ilk kez takip ettiğinde (followersCount == 1 ve atomik takip kaydı)
+                      (
+                        isVerifiedUser()
+                        && request.auth.uid != userId
+                        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                        && !isAccountDeletionInProgress(request.auth.uid)
+                        && incoming().followersCount == 1
+                        && incoming().showFollowersCount == true
+                        && !exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId))
+                        && existsAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId))
+                        && getAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId)).data.followerUid == request.auth.uid
+                        && getAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId)).data.targetUid == userId
+                      )
+                    );
+
+      // GÜNCELLEME (UPDATE): Yönetici istisnası YOKTUR; 3 meşru yol:
+      allow update: if isValidId(userId)
+                    && isValidUserStats(incoming(), userId)
+                    && incoming().userId == existing().userId
+                    && (
+                      // Yol A: Belge sahibi YALNIZCA showFollowersCount ayarını değiştirebilir
+                      (
+                        isSignedIn()
+                        && request.auth.uid == userId
+                        && !isAccountDeletionInProgress(userId)
+                        && incoming().followersCount == existing().followersCount
+                        && incoming().diff(existing()).affectedKeys().hasOnly(['showFollowersCount', 'updatedAt'])
+                      ) ||
+                      // Yol B: Atomik Takip Etme (+1)
+                      (
+                        isVerifiedUser()
+                        && request.auth.uid != userId
+                        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                        && !isAccountDeletionInProgress(request.auth.uid)
+                        && exists(/databases/$(database)/documents/users/$(userId))
+                        && !isAccountDeletionInProgress(userId)
+                        && incoming().showFollowersCount == existing().showFollowersCount
+                        && incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt'])
+                        && incoming().followersCount == existing().followersCount + 1
+                        && !exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId))
+                        && existsAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId))
+                        && getAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId)).data.followerUid == request.auth.uid
+                        && getAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId)).data.targetUid == userId
+                      ) ||
+                      // Yol C: Atomik Takipten Çıkma (-1)
+                      (
+                        isVerifiedUser()
+                        && request.auth.uid != userId
+                        && incoming().showFollowersCount == existing().showFollowersCount
+                        && incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt'])
+                        && existing().followersCount >= 1
+                        && incoming().followersCount == existing().followersCount - 1
+                        && exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId))
+                        && !existsAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId))
+                      )
+                    );
+
+      // İstatistik belgesi yalnızca hesap kalıcı olarak silinirken (/users/{userId} ile atomik biçimde) silinebilir
+      allow delete: if isVerifiedUser()
+                    && isValidId(userId)
+                    && request.auth.uid == userId
+                    && !isProtectedAccountUid(userId)
+                    && !existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // One-sided private follow relationships (NO Admin Bypass)
+    match /follows/{followId} {
+      // YALNIZCA takip eden kişi kendi takip kayıtlarını okuyabilir;
+      // hedef kullanıcı yalnızca kendi hesabı aktif silme sürecindeyken gelen takip listesini okuyabilir.
+      allow get: if isVerifiedUser()
+                 && isValidFollowId(followId)
+                 && followId.split('_')[0] == request.auth.uid
+                 && (resource == null || resource.data.followerUid == request.auth.uid);
+
+      allow list: if isVerifiedUser() && (
+        resource.data.followerUid == request.auth.uid
+        || (
+          resource.data.targetUid == request.auth.uid
+          && !isProtectedAccountUid(request.auth.uid)
+          && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && isAccountDeletionInProgress(request.auth.uid)
+        )
+      );
+
+      // Atomik takip oluşturma:
+      allow create: if isVerifiedUser()
+                    && isValidFollowId(followId)
+                    && isValidFollow(incoming(), followId)
+                    && incoming().followerUid == request.auth.uid
+                    && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                    && !isAccountDeletionInProgress(request.auth.uid)
+                    && exists(/databases/$(database)/documents/users/$(incoming().targetUid))
+                    && !isAccountDeletionInProgress(incoming().targetUid)
+                    && existsAfter(/databases/$(database)/documents/user_stats/$(incoming().targetUid))
+                    && getAfter(/databases/$(database)/documents/user_stats/$(incoming().targetUid)).data.userId == incoming().targetUid
+                    && (
+                      (
+                        !exists(/databases/$(database)/documents/user_stats/$(incoming().targetUid))
+                        && getAfter(/databases/$(database)/documents/user_stats/$(incoming().targetUid)).data.followersCount == 1
+                        && getAfter(/databases/$(database)/documents/user_stats/$(incoming().targetUid)).data.showFollowersCount == true
+                      ) || (
+                        exists(/databases/$(database)/documents/user_stats/$(incoming().targetUid))
+                        && getAfter(/databases/$(database)/documents/user_stats/$(incoming().targetUid)).data.followersCount == (
+                             get(/databases/$(database)/documents/user_stats/$(incoming().targetUid)).data.followersCount + 1
+                           )
+                        && getAfter(/databases/$(database)/documents/user_stats/$(incoming().targetUid)).data.showFollowersCount == (
+                             get(/databases/$(database)/documents/user_stats/$(incoming().targetUid)).data.showFollowersCount
+                           )
+                      )
+                    );
+
+      // Atomik takipten çıkma veya hesap silme sonrası takip temizliği:
+      allow delete: if isVerifiedUser()
+                    && isValidFollowId(followId)
+                    && (
+                      (
+                        resource.data.followerUid == request.auth.uid
+                        && (
+                          !exists(/databases/$(database)/documents/users/$(resource.data.targetUid))
+                          || !exists(/databases/$(database)/documents/user_stats/$(resource.data.targetUid))
+                          || (
+                            exists(/databases/$(database)/documents/user_stats/$(resource.data.targetUid))
+                            && existsAfter(/databases/$(database)/documents/user_stats/$(resource.data.targetUid))
+                            && getAfter(/databases/$(database)/documents/user_stats/$(resource.data.targetUid)).data.userId == resource.data.targetUid
+                            && getAfter(/databases/$(database)/documents/user_stats/$(resource.data.targetUid)).data.showFollowersCount == (
+                                 get(/databases/$(database)/documents/user_stats/$(resource.data.targetUid)).data.showFollowersCount
+                               )
+                            && (
+                              (
+                                get(/databases/$(database)/documents/user_stats/$(resource.data.targetUid)).data.followersCount >= 1
+                                && getAfter(/databases/$(database)/documents/user_stats/$(resource.data.targetUid)).data.followersCount == (
+                                     get(/databases/$(database)/documents/user_stats/$(resource.data.targetUid)).data.followersCount - 1
+                                   )
+                              ) || (
+                                get(/databases/$(database)/documents/user_stats/$(resource.data.targetUid)).data.followersCount == 0
+                                && getAfter(/databases/$(database)/documents/user_stats/$(resource.data.targetUid)).data.followersCount == 0
+                              )
+                            )
+                          )
+                        )
+                      )
+                      || (
+                        resource.data.targetUid == request.auth.uid
+                        && !isProtectedAccountUid(request.auth.uid)
+                        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                        && isAccountDeletionInProgress(request.auth.uid)
+                      )
+                    );
+
+      allow update: if false;
+    }
+
+    // Unique Username registry (allow get for availability check during registration)
+    match /usernames/{username} {
+      allow get: if username is string && username.size() >= 3 && username.size() <= 30;
+      allow list: if isVerifiedUser();
+      allow create: if isSignedIn()
+                    && username is string
+                    && username.size() >= 3
+                    && username.size() <= 30
+                    && incoming().keys().hasAll(['uid', 'username', 'createdAt'])
+                    && incoming().keys().hasOnly(['uid', 'username', 'createdAt'])
+                    && incoming().uid == request.auth.uid
+                    && incoming().username is string
+                    && incoming().username.size() >= 3
+                    && incoming().username.size() <= 30
+                    && isValidTimestampString(incoming().createdAt)
+                    && !isAccountDeletionInProgress(request.auth.uid)
+                    && (
+                      (
+                        isAdmin()
+                        && isAdminAllowedUsername(username)
+                        && isAdminAllowedUsername(incoming().username)
+                      )
+                      || (
+                        !isReservedSystemUsername(username)
+                        && !isReservedSystemUsername(incoming().username)
+                      )
+                    );
+      allow update: if false;
+      allow delete: if isSignedIn()
+                    && resource != null
+                    && (
+                      // Güvenli tek seferlik geçiş: Yönetici yalnızca yeni 'usernames/yönetici' kaydı mevcut/atomik oluşturuluyorsa eski 'usernames/admin' kaydını silebilir
+                      (
+                        isAdmin()
+                        && username == 'admin'
+                        && isAdminUid(existing().uid)
+                        && existsAfter(/databases/$(database)/documents/usernames/$(adminNewUsernameDocId()))
+                        && isAdminUid(getAfter(/databases/$(database)/documents/usernames/$(adminNewUsernameDocId())).data.uid)
+                      )
+                      || (
+                        !isProtectedAccountUid(existing().uid)
+                        && (
+                          isAdmin()
+                          || (
+                            existing().uid == request.auth.uid
+                            && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                            && !existsAfter(/databases/$(database)/documents/user_private/$(request.auth.uid))
+                            && (
+                              !exists(/databases/$(database)/documents/user_private/$(request.auth.uid))
+                              || (
+                                isVerifiedUser()
+                                && isAccountDeletionInProgress(request.auth.uid)
+                              )
+                            )
+                          )
+                        )
+                      )
+                    );
+    }
+
+    // Unique Anonymous Alias Registry (fethiyeanonXXXX -> uid)
+    match /anonymous_aliases/{alias} {
+      allow get: if isAdmin() ||
+        (isSignedIn() && resource != null && resource.data.uid == request.auth.uid);
+      allow list: if false;
+      allow create: if isSignedIn()
+                    && isValidAnonymousAlias(alias)
+                    && incoming().alias == alias
+                    && isValidId(incoming().uid)
+                    && incoming().uid == request.auth.uid
+                    && isValidTimestampString(incoming().createdAt)
+                    && incoming().keys().hasAll(['alias', 'uid', 'createdAt'])
+                    && incoming().keys().hasOnly(['alias', 'uid', 'createdAt'])
+                    && !exists(/databases/$(database)/documents/anonymous_aliases/$(alias))
+                    && !isAccountDeletionInProgress(request.auth.uid);
+      allow update: if false;
+      allow delete: if isSignedIn()
+                    && isValidAnonymousAlias(alias)
+                    && resource != null
+                    && (
+                      isAdmin()
+                      || (
+                        existing().uid == request.auth.uid
+                        && !isProtectedAccountUid(request.auth.uid)
+                        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                        && !existsAfter(/databases/$(database)/documents/user_private/$(request.auth.uid))
+                        && (
+                          !exists(/databases/$(database)/documents/user_private/$(request.auth.uid))
+                          || (
+                            isVerifiedUser()
+                            && isAccountDeletionInProgress(request.auth.uid)
+                          )
+                        )
+                      )
+                    );
+    }
+
+    function isValidChatAnonRevealOrRequestUpdate(existingData, incomingData, affected, callerUid) {
+      let otherUid = getOtherParticipantUid(existingData.participantIds, callerUid);
+      let isStarter = ('starterUserId' in existingData) && callerUid == existingData.starterUserId;
+      let noAdminParticipant = !isAdminUid(existingData.participantIds[0]) && !isAdminUid(existingData.participantIds[1]);
+      return ('isAnonymousChat' in existingData)
+        && existingData.isAnonymousChat == true
+        && noAdminParticipant
+        && (
+          // Dal 4: "Gerçek Profilimi Aç" — YALNIZCA sohbeti başlatan kişinin kendi gerçek profilini bu sohbette kalıcı olarak açması (bekleyen istek yanıtı olmadan, geri alınamaz)
+          (
+            affected.hasOnly(['profileRevealedBy', 'profileRevealAt'])
+            && isStarter
+            && isOwnProfileRevealValid(existingData, incomingData, callerUid, otherUid)
+          )
+          ||
+          // Dal 5: "Profilini Görmek İstiyorum" — YALNIZCA anonim mesajı alan kişinin sohbeti başlatandan profil açma isteği göndermesi (spam ve çift istek engelli)
+          (
+            affected.hasOnly(['profileRequests'])
+            && !isStarter
+            && ('profileRequests' in incomingData)
+            && incomingData.profileRequests is map
+            && incomingData.profileRequests.keys().hasOnly(existingData.participantIds)
+            && (callerUid in incomingData.profileRequests)
+            && (
+              !('profileRequests' in existingData)
+              || !(existingData.profileRequests is map)
+              || !(callerUid in existingData.profileRequests)
+              || (
+                existingData.profileRequests[callerUid] is map
+                && ('status' in existingData.profileRequests[callerUid])
+                && existingData.profileRequests[callerUid].status == 'rejected'
+              )
+            )
+            && !isUidRevealedInChat(existingData, otherUid)
+            && isValidPendingRequestCreate(incomingData.profileRequests[callerUid], callerUid, otherUid)
+            && isProfileRequestEntryPreserved(existingData, incomingData, otherUid)
+          )
+          ||
+          // Dal 6a: Profil görme isteğini reddetme ("Reddet") — YALNIZCA sohbeti başlatan kullanıcı ve profil henüz açılmamışken
+          (
+            affected.hasOnly(['profileRequests'])
+            && isStarter
+            && !isUidRevealedInChat(existingData, callerUid)
+            && isValidProfileRequestStatusResponse(existingData, incomingData, callerUid, otherUid, 'rejected')
+          )
+          ||
+          // Dal 6b: Profil görme isteğini kabul etme ("Profilimi Göster") — YALNIZCA sohbeti başlatan kullanıcı, profili kalıcı açar
+          (
+            affected.hasOnly(['profileRequests', 'profileRevealedBy', 'profileRevealAt'])
+            && isStarter
+            && isValidProfileRequestStatusResponse(existingData, incomingData, callerUid, otherUid, 'accepted')
+            && isOwnProfileRevealValid(existingData, incomingData, callerUid, otherUid)
+          )
+        )
+        && isChatParticipantsActiveAndUnblockedForCaller(existingData, callerUid);
+    }
+
+    function isValidChatParticipantUpdate(chatId, existingData, incomingData, callerUid) {
+      let affected = incomingData.diff(existingData).affectedKeys();
+      return existingData.participantIds is list
+        && existingData.participantIds.size() == 2
+        && existingData.participantIds[0] != existingData.participantIds[1]
+        && callerUid in existingData.participantIds
+        && (!('status' in existingData) || existingData.status != 'closed')
+        && incomingData.participantIds == existingData.participantIds
+        && incomingData.starterUserId == existingData.starterUserId
+        && (
+          // Dal 1: Aktif kullanıcıların normal mesajlaşma güncellemesi (status değiştirilemez; engelli sohbette yalnızca son mesajın göndereni tarafından silinmesiyle önizleme güncellenebilir)
+          (
+            !affected.hasAny(['status'])
+            && affected.hasOnly(['lastMessage', 'lastMessageTime', 'lastSenderId', 'lastMessageId', 'hasRecipientReplied'])
+            && (
+              !affected.hasAny(['hasRecipientReplied'])
+              || (
+                callerUid != existingData.starterUserId
+                && existingData.hasRecipientReplied == false
+                && incomingData.hasRecipientReplied == true
+                && incomingData.lastSenderId == callerUid
+                && incomingData.lastMessageId is string
+                && isValidId(incomingData.lastMessageId)
+                && existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(incomingData.lastMessageId))
+                && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(incomingData.lastMessageId)).data.senderId == callerUid
+              )
+            )
+            && (
+              isChatParticipantsActiveAndUnblockedForCaller(existingData, callerUid)
+              || (
+                areAllChatParticipantsActive(existingData)
+                && !affected.hasAny(['hasRecipientReplied'])
+                && ('lastMessageId' in existingData)
+                && existingData.lastMessageId is string
+                && isValidId(existingData.lastMessageId)
+                && exists(/databases/$(database)/documents/chats/$(chatId)/messages/$(existingData.lastMessageId))
+                && get(/databases/$(database)/documents/chats/$(chatId)/messages/$(existingData.lastMessageId)).data.senderId == callerUid
+                && !existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(existingData.lastMessageId))
+              )
+            )
+          )
+          ||
+          // Dal 2: Hesap silme sürecindeki kullanıcının sohbeti kalıcı olarak kapatması
+          (
+            affected.hasOnly(['status', 'lastMessage'])
+            && !affected.hasAny(['hasRecipientReplied'])
+            && 'status' in incomingData
+            && incomingData.status == 'closed'
+            && (
+              !affected.hasAny(['lastMessage'])
+              || (
+                'lastSenderId' in existingData
+                && existingData.lastSenderId == callerUid
+                && incomingData.lastMessage == 'Bu hesap silindi'
+              )
+            )
+            && !exists(/databases/$(database)/documents/users/$(callerUid))
+            && isAccountDeletionInProgress(callerUid)
+          )
+          ||
+          // Dal 3: Katılımcının yalnızca kendi engelleme kaydını (blockedByUserIds) eklemesi veya kaldırması
+          // Normal kullanıcılar yöneticiyle olan sohbette kendi UID'lerini engel listesine ekleyemez; mevcutsa yalnızca kaldırabilir.
+          (
+            affected.hasOnly(['blockedByUserIds'])
+            && isValidBlockedByUpdate(existingData, incomingData, callerUid)
+            && (
+              (!isAdminUid(existingData.participantIds[0]) && !isAdminUid(existingData.participantIds[1]))
+              || !(callerUid in incomingData.blockedByUserIds)
+            )
+            && !isAccountDeletionInProgress(callerUid)
+          )
+          ||
+          // Dal 4, Dal 5, Dal 6a, Dal 6b: Anonim sohbette profil açma ve profil görme isteği işlemleri
+          (
+            affected.hasOnly(['profileRequests', 'profileRevealedBy', 'profileRevealAt'])
+            && isValidChatAnonRevealOrRequestUpdate(existingData, incomingData, affected, callerUid)
+          )
+        );
+    }
+
+    // 1-on-1 Anonymous Chats
+    match /chats/{chatId} {
+      allow get: if isVerifiedUser() && isValidId(chatId) && (request.auth.uid in resource.data.participantIds || isAdmin());
+      allow list: if isVerifiedUser() && (request.auth.uid in resource.data.participantIds || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(chatId)
+                    && incoming().participantIds is list
+                    && incoming().participantIds.size() == 2
+                    && incoming().participantIds[0] != incoming().participantIds[1]
+                    && request.auth.uid in incoming().participantIds
+                    && incoming().starterUserId == request.auth.uid
+                    && (!('blockedByUserIds' in incoming()) || (incoming().blockedByUserIds is list && incoming().blockedByUserIds.size() == 0))
+                    && (
+                      (
+                        isAdmin()
+                        && isChatParticipantsActiveAndUnblockedForCaller(incoming(), request.auth.uid)
+                      )
+                      || (
+                        incoming().participantIds[0] == request.auth.uid
+                        && 'isAnonymousChat' in incoming()
+                        && incoming().isAnonymousChat == true
+                        && !('profileRevealedBy' in incoming())
+                        && !('profileRevealAt' in incoming())
+                        && !('profileRequests' in incoming())
+                        && (
+                          // Yeni mod: Her iki katılımcı için bu sohbete özel anonim kimlik (tek belge oluşturma, getAfter yok)
+                          (
+                            'anonIdentityMode' in incoming()
+                            && incoming().anonIdentityMode == 'per_chat_v2'
+                            && 'participantAnonIdentities' in incoming()
+                            && incoming().participantAnonIdentities is map
+                            && incoming().participantAnonIdentities.keys().hasAll(incoming().participantIds)
+                            && incoming().participantIds.hasAll(incoming().participantAnonIdentities.keys())
+                            && isValidChatAnonIdentityShape(incoming().participantAnonIdentities[incoming().participantIds[0]])
+                            && isValidChatAnonIdentityShape(incoming().participantAnonIdentities[incoming().participantIds[1]])
+                            && incoming().participantAnonIdentities[incoming().participantIds[0]].alias != incoming().participantAnonIdentities[incoming().participantIds[1]].alias
+                            && 'starterAnonAlias' in incoming()
+                            && incoming().starterAnonAlias == incoming().participantAnonIdentities[incoming().participantIds[0]].alias
+                            && (!('starterAnonAvatarColor' in incoming()) || (incoming().starterAnonAvatarColor is string && incoming().starterAnonAvatarColor.size() <= 40))
+                            && (!('starterAnonAvatarIcon' in incoming()) || (incoming().starterAnonAvatarIcon is string && incoming().starterAnonAvatarIcon.size() <= 40))
+                            && 'participantUsernames' in incoming()
+                            && incoming().participantUsernames is list
+                            && incoming().participantUsernames.size() == 2
+                            && incoming().participantUsernames[0] == incoming().participantAnonIdentities[incoming().participantIds[0]].alias
+                            && incoming().participantUsernames[1] == incoming().participantAnonIdentities[incoming().participantIds[1]].alias
+                            && isChatParticipantsActiveAndUnblockedForCaller(incoming(), request.auth.uid)
+                          )
+                          ||
+                          // Geriye dönük uyumluluk: Eski Aşama-1 starter-only oluşturma
+                          (
+                            !('anonIdentityMode' in incoming())
+                            && 'starterAnonAlias' in incoming()
+                            && isValidAnonymousAlias(incoming().starterAnonAlias)
+                            && (!('starterAnonAvatarColor' in incoming()) || (incoming().starterAnonAvatarColor is string && incoming().starterAnonAvatarColor.size() <= 40))
+                            && (!('starterAnonAvatarIcon' in incoming()) || (incoming().starterAnonAvatarIcon is string && incoming().starterAnonAvatarIcon.size() <= 40))
+                            && 'participantUsernames' in incoming()
+                            && incoming().participantUsernames is list
+                            && incoming().participantUsernames.size() == 2
+                            && incoming().participantUsernames[0] == incoming().starterAnonAlias
+                            && isChatParticipantsActiveAndUnblockedForCaller(incoming(), request.auth.uid)
+                            && exists(/databases/$(database)/documents/user_private/$(request.auth.uid))
+                            && ('anonymousAlias' in get(/databases/$(database)/documents/user_private/$(request.auth.uid)).data)
+                            && incoming().starterAnonAlias == get(/databases/$(database)/documents/user_private/$(request.auth.uid)).data.anonymousAlias
+                          )
+                        )
+                      )
+                    );
+      allow update: if isValidId(chatId) && (
+        isAdmin() || (
+          isVerifiedUser()
+          && isValidChatParticipantUpdate(chatId, existing(), incoming(), request.auth.uid)
+        )
+      );
+      allow delete: if isAdmin() && isValidId(chatId);
+
+      // Messages sub-collection
+      match /messages/{messageId} {
+        allow get: if isValidId(messageId) && (
+          (isVerifiedUser() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds) || isAdmin()
+        );
+        allow list: if (
+          (isVerifiedUser() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds) || isAdmin()
+        );
+        allow create: if isVerifiedUser() && isValidId(chatId) && isValidId(messageId)
+                      && isValidChatMessageCreate(incoming(), chatId, messageId)
+                      && isChatReadyForMessageCreate(
+                        get(/databases/$(database)/documents/chats/$(chatId)).data,
+                        request.auth.uid,
+                        incoming().type
+                      );
+        allow update: if isVerifiedUser() && isValidId(chatId) && isValidId(messageId)
+                      && isValidMessageUpdateWithChat(
+                        get(/databases/$(database)/documents/chats/$(chatId)).data,
+                        existing(),
+                        incoming(),
+                        chatId,
+                        messageId,
+                        request.auth.uid
+                      );
+        allow delete: if isValidId(messageId) && (
+          isAdmin()
+          || (isVerifiedUser() && existing().senderId == request.auth.uid)
+        );
+
+        // Isolated one-time photo payload document (Spark plan atomic transaction isolation)
+        match /payload/{payloadId} {
+          allow list: if false;
+
+          allow get: if isVerifiedUser()
+                     && isValidId(chatId)
+                     && isValidId(messageId)
+                     && payloadId == 'data'
+                     && isChatReadyForOncePayloadGet(
+                       get(/databases/$(database)/documents/chats/$(chatId)).data,
+                       chatId,
+                       messageId,
+                       request.auth.uid
+                     );
+
+          allow create: if isVerifiedUser()
+                        && isValidId(chatId)
+                        && isValidId(messageId)
+                        && payloadId == 'data'
+                        && isValidOncePhotoPayload(incoming(), chatId, messageId)
+                        && isChatReadyForOncePayloadCreate(
+                          get(/databases/$(database)/documents/chats/$(chatId)).data,
+                          chatId,
+                          messageId,
+                          request.auth.uid
+                        );
+
+          allow update: if false;
+
+          allow delete: if isValidId(chatId)
+                        && isValidId(messageId)
+                        && payloadId == 'data'
+                        && (
+                          isAdmin()
+                          || (
+                            isVerifiedUser()
+                            && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds
+                            && exists(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId))
+                            && isMessageDocUnopenedFromOther(
+                              get(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)).data,
+                              request.auth.uid
+                            )
+                            && existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId))
+                            && isMessageDocAfterViewed(
+                              getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)).data
+                            )
+                          )
+                          || (
+                            isVerifiedUser()
+                            && resource != null
+                            && resource.data.senderId == request.auth.uid
+                            && !existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId))
+                          )
+                        );
+        }
+      }
+    }
+
+    // Reports collection
+    match /reports/{reportId} {
+      allow create: if isVerifiedUser() && isValidId(reportId) && incoming().reporterId == request.auth.uid;
+      allow get: if isAdmin() && isValidId(reportId);
+      allow list: if isAdmin();
+      allow update, delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // Announcements
+    match /announcements/{announcementId} {
+      allow get: if isVerifiedUser() && isValidId(announcementId);
+      allow list: if isVerifiedUser();
+      allow write: if isAdmin() && isValidId(announcementId);
+    }
+
+    // Private Admin-to-User Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (
+        isAdmin()
+        || (isVerifiedUser() && resource != null && resource.data.recipientUid == request.auth.uid)
+      );
+
+      allow list: if isAdmin()
+                  || (isVerifiedUser() && resource.data.recipientUid == request.auth.uid);
+
+      allow create: if isAdmin()
+                    && isValidId(notificationId)
+                    && isValidNotification(incoming())
+                    && incoming().id == notificationId
+                    && incoming().senderUid == request.auth.uid
+                    && incoming().isRead == false
+                    && !('readAt' in incoming())
+                    && !('isDismissed' in incoming())
+                    && !('dismissedAt' in incoming())
+                    && exists(/databases/$(database)/documents/users/$(incoming().recipientUid));
+
+      allow update: if isVerifiedUser()
+                    && isValidId(notificationId)
+                    && resource.data.recipientUid == request.auth.uid
+                    && isValidNotification(incoming())
+                    && (
+                      // Eylem 1: Okunmamış bildirimi tek yönlü okundu işaretle
+                      existing().isRead == false
+                      && !('readAt' in existing())
+                      && incoming().isRead == true
+                      && 'readAt' in incoming()
+                      && isValidTimestampString(incoming().readAt)
+                      && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt'])
+                    );
+
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    // Anonim Hesap Silme Nedeni Geri Bildirimleri (Kişisel veri içermez)
+    match /account_deletion_feedback/{feedbackId} {
+      allow get: if isAdmin() && isValidId(feedbackId);
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+                    && !isProtectedAccountUid(request.auth.uid)
+                    && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                    && isAccountDeletionInProgress(request.auth.uid)
+                    && isValidId(feedbackId)
+                    && isValidDeletionFeedback(incoming(), feedbackId);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+
+    // Yasaklı Kullanıcı İtirazları (Yalnızca sahibi okuyup oluşturabilir; yalnızca doğrulanmış yönetici karar verebilir)
+    match /ban_appeals/{appealId} {
+      allow get: if isValidId(appealId) && (
+        isAdmin()
+        || (isVerifiedUser() && resource != null && resource.data.userId == request.auth.uid)
+      );
+
+      allow list: if isAdmin()
+                  || (isVerifiedUser() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+                    && isValidId(appealId)
+                    && isValidBanAppeal(incoming(), appealId)
+                    && incoming().userId == request.auth.uid
+                    && incoming().status == 'pending'
+                    && incoming().createdAt == incoming().updatedAt
+                    && !('adminNote' in incoming())
+                    && !('decidedBy' in incoming())
+                    && !('decidedAt' in incoming())
+                    && !isAccountDeletionInProgress(request.auth.uid)
+                    && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                    && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isBanned == true
+                    && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == incoming().username
+                    && !exists(/databases/$(database)/documents/ban_appeal_locks/$(request.auth.uid))
+                    && existsAfter(/databases/$(database)/documents/ban_appeal_locks/$(request.auth.uid))
+                    && getAfter(/databases/$(database)/documents/ban_appeal_locks/$(request.auth.uid)).data.userId == request.auth.uid
+                    && getAfter(/databases/$(database)/documents/ban_appeal_locks/$(request.auth.uid)).data.appealId == appealId;
+
+      allow update: if isAdmin()
+                    && isValidId(appealId)
+                    && isValidBanAppeal(incoming(), appealId)
+                    && existing().status == 'pending'
+                    && incoming().id == existing().id
+                    && incoming().userId == existing().userId
+                    && incoming().username == existing().username
+                    && incoming().reason == existing().reason
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().diff(existing()).affectedKeys().hasOnly([
+                      'status',
+                      'updatedAt',
+                      'adminNote',
+                      'decidedBy',
+                      'decidedAt'
+                    ])
+                    && incoming().status in ['accepted', 'rejected']
+                    && 'decidedBy' in incoming()
+                    && incoming().decidedBy == request.auth.uid
+                    && 'decidedAt' in incoming()
+                    && isValidTimestampString(incoming().decidedAt)
+                    && (
+                      !exists(/databases/$(database)/documents/ban_appeal_locks/$(existing().userId))
+                      || existsAfter(/databases/$(database)/documents/ban_appeal_locks/$(existing().userId))
+                    )
+                    && (
+                      incoming().status == 'rejected'
+                      || (
+                        incoming().status == 'accepted'
+                        && existsAfter(/databases/$(database)/documents/users/$(existing().userId))
+                        && getAfter(/databases/$(database)/documents/users/$(existing().userId)).data.isBanned == false
+                      )
+                    );
+
+      allow delete: if false;
+    }
+
+    // Kullanıcı başına hesap boyunca tek seferlik kalıcı itiraz kilidi (hiçbir kullanıcı veya yönetici silemez/değiştiremez)
+    match /ban_appeal_locks/{userId} {
+      allow get: if isValidId(userId) && (
+        isAdmin()
+        || (isVerifiedUser() && request.auth.uid == userId)
+      );
+
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+                    && isValidId(userId)
+                    && request.auth.uid == userId
+                    && !isAdminUid(userId)
+                    && !exists(/databases/$(database)/documents/ban_appeal_locks/$(userId))
+                    && isValidBanAppealLock(incoming(), userId)
+                    && existsAfter(/databases/$(database)/documents/ban_appeals/$(incoming().appealId))
+                    && getAfter(/databases/$(database)/documents/ban_appeals/$(incoming().appealId)).data.userId == userId
+                    && getAfter(/databases/$(database)/documents/ban_appeals/$(incoming().appealId)).data.status == 'pending';
+
+      allow update, delete: if false;
+    }
+
+    // Admin user documents
+    match /admins/{userId} {
+      allow read, write: if isAdmin() && isValidId(userId);
+    }
+  }
+}

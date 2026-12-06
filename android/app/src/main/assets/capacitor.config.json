@@ -1,0 +1,8 @@
+{
+	"appId": "com.fethiye.anonimsohbet",
+	"appName": "Fethiye Anonim Sohbet",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	}
+}

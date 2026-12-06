@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Fethiye Anonim Sohbet</string>
+    <string name="title_activity_main">Fethiye Anonim Sohbet</string>
+    <string name="package_name">com.fethiye.anonimsohbet</string>
+    <string name="custom_url_scheme">com.fethiye.anonimsohbet</string>
+</resources>
