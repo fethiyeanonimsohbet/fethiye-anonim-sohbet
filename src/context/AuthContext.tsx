@@ -64,6 +64,10 @@ import {
   isPartnerAnonymousToViewer,
   isValidAnonymousAlias,
 } from '../utils/anonymousIdentity';
+import {
+  deleteAllUserFcmTokens,
+  unregisterPushTokenOnLogout,
+} from '../utils/pushNotifications';
 
 interface PendingDeletionInfo {
   reason?: string;
@@ -2701,6 +2705,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await commitDeletesInChunks(readsSnap.docs.map((r) => r.ref));
       }
 
+      // Kayıtlı FCM push bildirim tokenlarını temizle
+      await deleteAllUserFcmTokens(uid);
+
       // Aşama 8: Rezerve edilmiş kullanıcı adını, genel/sohbet-bazlı anonim takma adları, user_private belgesini ve Firebase Authentication hesabını sil
       const usernamesSnap = await getDocs(
         query(collection(db, 'usernames'), where('uid', '==', uid))
@@ -2906,6 +2913,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // yoksay
     }
+    await unregisterPushTokenOnLogout(currentUser?.uid);
     await fbSignOut(auth);
     setCurrentUser(null);
     setProfile(null);

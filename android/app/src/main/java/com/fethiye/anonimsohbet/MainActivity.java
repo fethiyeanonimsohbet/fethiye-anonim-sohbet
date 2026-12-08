@@ -294,6 +294,12 @@ public class MainActivity extends BridgeActivity {
         if (chatId != null && !chatId.isEmpty()) {
             pendingLaunchChatId = chatId;
             intent.removeExtra(EXTRA_NOTIFICATION_CHAT_ID);
+            return;
+        }
+        String fcmChatId = intent.getStringExtra("chatId");
+        if (fcmChatId != null && !fcmChatId.isEmpty()) {
+            pendingLaunchChatId = fcmChatId;
+            intent.removeExtra("chatId");
         }
     }
 
@@ -311,8 +317,15 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         String chatId = intent.getStringExtra(EXTRA_NOTIFICATION_CHAT_ID);
-        if (chatId != null && !chatId.isEmpty()) {
+        if (chatId == null || chatId.isEmpty()) {
+            chatId = intent.getStringExtra("chatId");
+            if (chatId != null && !chatId.isEmpty()) {
+                intent.removeExtra("chatId");
+            }
+        } else {
             intent.removeExtra(EXTRA_NOTIFICATION_CHAT_ID);
+        }
+        if (chatId != null && !chatId.isEmpty()) {
             LocalNotificationsPlugin plugin =
                 localNotificationsPluginRef != null ? localNotificationsPluginRef.get() : null;
             if (plugin != null && plugin.hasTapListeners()) {
@@ -402,7 +415,9 @@ public class MainActivity extends BridgeActivity {
         if (chatId == null || chatId.isEmpty()) {
             return;
         }
-        NotificationManagerCompat.from(this).cancel(chatId.hashCode());
+        NotificationManagerCompat manager = NotificationManagerCompat.from(this);
+        manager.cancel(chatId.hashCode());
+        manager.cancel(chatId, 0);
     }
 
     @Override

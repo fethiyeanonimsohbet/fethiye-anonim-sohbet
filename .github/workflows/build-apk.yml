@@ -34,6 +34,35 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
 
+    - name: Write Android google-services.json
+      env:
+        GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      run: |
+        if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+          echo "::error::GOOGLE_SERVICES_JSON GitHub Secret eksik. Lütfen Firebase Console'dan com.fethiye.anonimsohbet için google-services.json dosyasını indirip Repository Secrets > GOOGLE_SERVICES_JSON olarak ekleyin."
+          exit 1
+        fi
+        node -e '
+          const fs = require("fs");
+          const raw = (process.env.GOOGLE_SERVICES_JSON || "").trim();
+          let text = raw;
+          if (!raw.startsWith("{")) {
+            text = Buffer.from(raw, "base64").toString("utf8").trim();
+          }
+          const parsed = JSON.parse(text);
+          const projectId = parsed?.project_info?.project_id;
+          const hasMatchingPackage = Array.isArray(parsed?.client) && parsed.client.some(
+            (c) => c?.client_info?.android_client_info?.package_name === "com.fethiye.anonimsohbet"
+          );
+          if (projectId !== "fethiye-anonim-sohbet-4a1d1") {
+            throw new Error("google-services.json project_id fethiye-anonim-sohbet-4a1d1 ile uyuşmuyor.");
+          }
+          if (!hasMatchingPackage) {
+            throw new Error("google-services.json içinde com.fethiye.anonimsohbet Android uygulaması bulunamadı.");
+          }
+          fs.writeFileSync("android/app/google-services.json", JSON.stringify(parsed, null, 2));
+        '
+
     - name: Initialize and Sync Capacitor Android
       run: |
         npx cap add android || true

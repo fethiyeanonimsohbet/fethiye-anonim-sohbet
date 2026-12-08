@@ -9,3 +9,6 @@ coverage/
 *serviceAccount*.json
 *.key.json
 credentials.json
+android/app/google-services.json
+functions/node_modules/
+functions/lib/

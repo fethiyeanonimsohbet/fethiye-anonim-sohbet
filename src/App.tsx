@@ -34,9 +34,13 @@ import {
   cancelChatNotification,
   consumePendingNotificationChatId,
   formatSafeNotificationPreview,
-  requestNotificationPermissionOnce,
   showIncomingMessageNotification,
 } from './utils/localNotifications';
+import {
+  clearDeliveredPushNotificationsForChat,
+  initPushNotificationsForUser,
+  isPushRegistrationActiveForUid,
+} from './utils/pushNotifications';
 import {
   getParticipantChatAnonIdentity,
   isUserAnonymousToViewer,
@@ -131,29 +135,30 @@ function MainApp() {
     });
   }, [isMainShellEligible, isGlobalBannerVisible]);
 
-  // Android 13+ bildirim iznini kullanıcı ana uygulamaya girdiğinde bir kez iste ve kanalı hazırla
-  useEffect(() => {
-    if (!isReadyForChatNotifications || !currentUser?.uid) return;
-    void requestNotificationPermissionOnce(currentUser.uid);
-  }, [isReadyForChatNotifications, currentUser?.uid]);
-
-  // Kullanıcı ilgili sohbet odasını açtığında o sohbete ait bildirim varsa temizle
+  // Kullanıcı ilgili sohbet odasını açtığında o sohbete ait yerel ve FCM bildirimlerini temizle
   useEffect(() => {
     if (activeChat?.chatId) {
       void cancelChatNotification(activeChat.chatId);
+      void clearDeliveredPushNotificationsForChat(activeChat.chatId);
     }
   }, [activeChat?.chatId]);
 
-  // Bildirime tıklandığında ilgili chatId sohbet odasına yönlendir
+  // Android FCM token kaydını başlat ve bildirime tıklandığında ilgili chatId sohbet odasına yönlendir
   useEffect(() => {
-    if (!isReadyForChatNotifications) return;
+    if (!isReadyForChatNotifications || !currentUser?.uid) return;
 
     const openChatFromNotification = (chatId: string) => {
       if (!chatId) return;
       setCurrentTab('chats');
-      setActiveChat({ chatId, isPending: false });
+      setActiveChat((prev) => (prev?.chatId === chatId ? prev : { chatId, isPending: false }));
       void cancelChatNotification(chatId);
+      void clearDeliveredPushNotificationsForChat(chatId);
     };
+
+    const cleanupPush = initPushNotificationsForUser({
+      uid: currentUser.uid,
+      onTapChat: openChatFromNotification,
+    });
 
     void consumePendingNotificationChatId().then((pendingChatId) => {
       if (pendingChatId) {
@@ -166,9 +171,10 @@ function MainApp() {
     });
 
     return () => {
+      cleanupPush();
       unsubscribeTap();
     };
-  }, [isReadyForChatNotifications]);
+  }, [isReadyForChatNotifications, currentUser?.uid]);
 
   useEffect(() => {
     notifiedMessageIdsRef.current.clear();
@@ -280,6 +286,14 @@ function MainApp() {
 
             const senderUsername = await resolveSenderUsername(latestChat, senderId);
             if (isDisposed || activeChatIdRef.current === chatId) return;
+
+            if (
+              typeof document !== 'undefined' &&
+              document.visibilityState !== 'visible' &&
+              isPushRegistrationActiveForUid(uid)
+            ) {
+              return;
+            }
 
             const body = formatSafeNotificationPreview({
               type: (data.type as string) || '',

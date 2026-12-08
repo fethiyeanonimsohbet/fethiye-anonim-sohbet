@@ -298,6 +298,20 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "appealId", "createdAt"]
+    },
+    "FcmToken": {
+      "title": "FcmToken",
+      "description": "Per-device Android FCM push notification token belonging to a user",
+      "type": "object",
+      "properties": {
+        "tokenId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "token": { "type": "string", "minLength": 20, "maxLength": 4096 },
+        "platform": { "type": "string", "enum": ["android"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tokenId", "userId", "token", "platform", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -348,6 +362,10 @@
     "/user_private/{userId}/announcementReads/{announcementId}": {
       "schema": { "$ref": "#/entities/AnnouncementRead" },
       "description": "Per-user immutable read records for general announcements"
+    },
+    "/user_private/{userId}/fcmTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/FcmToken" },
+      "description": "Per-device FCM push notification registration tokens for a user"
     },
     "/notifications/{notificationId}": {
       "schema": { "$ref": "#/entities/Notification" },
