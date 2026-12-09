@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hesap ve Veri Silme — Fethiye Anonim Sohbet</title>
+  <meta
+    name="description"
+    content="Fethiye Anonim Sohbet uygulaması için kalıcı hesap silme adımları, e-posta ile silme talebi ve silinen/saklanan veriler hakkında bilgilendirme."
+  />
+  <meta name="robots" content="index, follow" />
+  <style>
+    :root {
+      --navy: #0b2545;
+      --ocean: #0b4f6c;
+      --teal: #0d9488;
+      --teal-soft: #ecfeff;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
+      --rose-text: #9f1239;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --amber-text: #92400e;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --bg: #f8fafc;
+      --card: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--slate-900);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #061c4e 0%, #0b4f6c 55%, #0d9488 100%);
+      color: #ffffff;
+      padding: 44px 20px 38px;
+    }
+
+    .hero-inner {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #a5f3fc;
+      margin-bottom: 10px;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(26px, 4vw, 34px);
+      line-height: 1.2;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 690px;
+      color: #e2e8f0;
+      font-size: 15px;
+    }
+
+    .meta-bar {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-size: 13px;
+      color: #cffafe;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: -18px auto 48px;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--slate-200);
+      border-radius: 18px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+      padding: 28px 24px;
+    }
+
+    @media (min-width: 640px) {
+      .card {
+        padding: 36px 40px;
+      }
+    }
+
+    .toc {
+      background: var(--teal-soft);
+      border: 1px solid #cffafe;
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 28px;
+    }
+
+    .toc-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .toc ol {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 6px 20px;
+      font-size: 14px;
+    }
+
+    .toc a {
+      color: var(--ocean);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .toc a:hover {
+      text-decoration: underline;
+    }
+
+    section {
+      padding-top: 22px;
+      margin-top: 22px;
+      border-top: 1px solid var(--slate-100);
+    }
+
+    section:first-of-type {
+      border-top: none;
+      margin-top: 0;
+      padding-top: 0;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      margin: 16px 0 8px;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ocean);
+    }
+
+    p {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: var(--slate-700);
+    }
+
+    ul,
+    ol.steps {
+      margin: 8px 0 14px;
+      padding-left: 22px;
+      color: var(--slate-700);
+      font-size: 15px;
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+
+    strong {
+      color: var(--slate-900);
+    }
+
+    code {
+      background: var(--slate-100);
+      color: var(--navy);
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .step-card {
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin: 12px 0;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ocean);
+      background: var(--teal-soft);
+      border: 1px solid #cffafe;
+      border-radius: 8px;
+      padding: 2px 9px;
+      margin-bottom: 6px;
+    }
+
+    .step-card h3 {
+      margin: 0 0 6px;
+      color: var(--navy);
+      font-size: 15.5px;
+    }
+
+    .step-card p:last-child,
+    .step-card ul:last-child {
+      margin-bottom: 0;
+    }
+
+    .callout {
+      background: #f8fafc;
+      border-left: 4px solid var(--teal);
+      border-radius: 0 10px 10px 0;
+      padding: 14px 16px;
+      margin: 14px 0;
+      font-size: 14.5px;
+      color: var(--slate-700);
+    }
+
+    .callout-danger {
+      background: var(--rose-soft);
+      border: 1px solid var(--rose-border);
+      border-left: 4px solid #e11d48;
+      border-radius: 0 12px 12px 0;
+      padding: 14px 16px;
+      margin: 14px 0;
+      font-size: 14.5px;
+      color: var(--rose-text);
+    }
+
+    .callout-warn {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      border-left: 4px solid #d97706;
+      border-radius: 0 12px 12px 0;
+      padding: 14px 16px;
+      margin: 14px 0;
+      font-size: 14.5px;
+      color: var(--amber-text);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 18px;
+      border: 1px solid var(--slate-200);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      min-width: 540px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--slate-100);
+      vertical-align: top;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: var(--navy);
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .cta-box,
+    .contact-box {
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin: 14px 0;
+    }
+
+    .btn-mail {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0b4f6c 0%, #0d9488 100%);
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .btn-mail:hover {
+      filter: brightness(1.06);
+    }
+
+    a.ext {
+      color: var(--ocean);
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    footer {
+      max-width: 860px;
+      margin: 22px auto 0;
+      padding: 0 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--slate-600);
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">Fethiye Anonim Sohbet • Hesap Yönetimi</span>
+      <h1>Hesap ve Veri Silme</h1>
+      <p>
+        Bu sayfa, <strong>Fethiye Anonim Sohbet</strong> (Google Play paket adı:
+        <code>com.fethiye.anonimsohbet</code>) kullanıcılarının hesaplarını uygulama içinden
+        veya uygulamaya erişemedikleri durumlarda e-posta yoluyla kalıcı olarak nasıl
+        silebileceklerini ve silme işlemi sonrasında hangi verilerin kaldırılıp hangilerinin
+        yasal/güvenlik gerekçeleriyle saklanabileceğini açıklar.
+      </p>
+      <div class="meta-bar">
+        <span><strong>Son Güncelleme:</strong> 9 Aralık 2026</span>
+        <span><strong>Uygulama:</strong> Fethiye Anonim Sohbet</span>
+        <span><strong>Destek E-postası:</strong> fethiyeanonimsohbet@gmail.com</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="card">
+      <nav class="toc" aria-label="İçindekiler">
+        <p class="toc-title">İçindekiler</p>
+        <ol>
+          <li><a href="#uygulama-ici">1. Uygulama İçinden Hesap Silme Adımları</a></li>
+          <li><a href="#erisim-yok">2. Uygulamaya Erişemiyorsanız (E-posta Talebi)</a></li>
+          <li><a href="#silinen-veriler">3. Kalıcı Olarak Silinen Veriler</a></li>
+          <li><a href="#saklanan-veriler">4. Saklanabilecek Kayıtlar ve Gerekçeleri</a></li>
+          <li><a href="#dondurma-farki">5. Alternatif: Hesabı Dondurma</a></li>
+          <li><a href="#iletisim">6. İletişim ve İlgili Bağlantılar</a></li>
+        </ol>
+      </nav>
+
+      <section id="uygulama-ici">
+        <h2>1. Uygulama İçinden Hesap Silme Adımları</h2>
+        <p>
+          Hesabınıza giriş yapabiliyorsanız, kalıcı silme işlemini doğrudan uygulama içindeki
+          3 aşamalı doğrulama akışını kullanarak kendiniz başlatabilirsiniz:
+        </p>
+
+        <div class="step-card">
+          <span class="step-badge">Menü Yolu</span>
+          <h3>Ayarlar &gt; Hesap ve Güvenlik &gt; Hesabı Sil</h3>
+          <p>
+            Uygulamaya giriş yaptıktan sonra alt menüden <strong>Ayarlar</strong> sekmesine
+            girin, <strong>HESAP VE GÜVENLİK</strong> başlığının altındaki
+            <strong>Hesabı Sil</strong> seçeneğine dokunun.
+          </p>
+        </div>
+
+        <div class="step-card">
+          <span class="step-badge">1. Aşama</span>
+          <h3>Hesabı Kalıcı Olarak Sil (Uyarı Onayı)</h3>
+          <p>
+            Açılan pencerede işlemin geri alınamayacağına dair bilgilendirme gösterilir.
+            Devam etmek için <strong>Devam Et</strong> düğmesine dokunun.
+          </p>
+        </div>
+
+        <div class="step-card">
+          <span class="step-badge">2. Aşama</span>
+          <h3>Ayrılma Nedeniniz</h3>
+          <p>
+            Sunulan ayrılma nedenlerinden birini (<em>Artık kullanmıyorum</em>,
+            <em>İstediğim deneyimi bulamadım</em>, <em>Gizlilik endişelerim var</em>,
+            <em>Teknik sorunlar yaşıyorum</em>, <em>Başka bir hesap kullanacağım</em> veya
+            <em>Diğer</em>) seçin. İsterseniz <strong>Ek Açıklama (İsteğe Bağlı)</strong>
+            alanına not ekleyip <strong>Hesabımı Sil</strong> düğmesine dokunun.
+          </p>
+        </div>
+
+        <div class="step-card">
+          <span class="step-badge">3. Aşama</span>
+          <h3>Şifre Doğrulaması</h3>
+          <p>
+            Güvenlik amacıyla <strong>Mevcut Şifre</strong> alanına hesap şifrenizi girin ve
+            <strong>Hesabımı Kalıcı Olarak Sil</strong> düğmesine dokunun. Sistem mevcut
+            şifrenizi ve e-posta doğrulama durumunuzu Firebase Authentication üzerinden
+            doğruladıktan sonra tüm temizleme aşamalarını çalıştırır ve hesabınızı kalıcı
+            olarak siler.
+          </p>
+        </div>
+
+        <div class="callout-danger">
+          <strong>Önemli:</strong> Kalıcı hesap silme işlemi geri alınamaz. Silme tamamlandıktan
+          sonra aynı hesap, kullanıcı adı bağlantısı, gönderilen mesajlar veya sohbet geçmişi
+          kurtarılamaz.
+        </div>
+
+        <div class="callout-warn">
+          <strong>Not — Google ile Giriş, E-posta Doğrulama ve Yarım Kalan İşlemler:</strong>
+          <ul>
+            <li>
+              Uygulama içi silme işleminde <strong>e-posta adresinin doğrulanmış olması</strong>
+              ve <strong>şifre ile yeniden kimlik doğrulaması</strong> gerekir.
+            </li>
+            <li>
+              Hesabınız yalnızca Google ile giriş yöntemine bağlıysa uygulama içinden şifre
+              doğrulaması yapılamaz; bu durumda aşağıdaki e-posta yoluyla silme talebi
+              gönderebilirsiniz.
+            </li>
+            <li>
+              Bağlantı kesintisi nedeniyle silme işlemi yarıda kalırsa, sonraki girişinizde
+              sistem sizi otomatik olarak tamamlama ekranına yönlendirir ve şifrenizi tekrar
+              doğrulayarak kalan tüm kayıtları temizler.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="erisim-yok">
+        <h2>2. Uygulamaya Erişemiyorsanız (E-posta ile Silme Talebi)</h2>
+        <p>
+          Cihazınıza erişemiyorsanız, şifrenizi kurtaramıyorsanız, yalnızca Google ile giriş
+          yaptığınız için uygulama içi şifre doğrulamasını tamamlayamıyorsanız veya başka bir
+          nedenle uygulama içinden silme yapamıyorsanız hesap silme talebinizi doğrudan
+          e-posta ile iletebilirsiniz.
+        </p>
+
+        <div class="cta-box">
+          <p style="margin-bottom: 8px;">
+            <strong>Hesap Silme Talebi Adresi:</strong>
+            <a class="ext" href="mailto:fethiyeanonimsohbet@gmail.com">fethiyeanonimsohbet@gmail.com</a>
+          </p>
+          <p style="margin-bottom: 8px;">
+            Talebinizin doğru hesaba ait olduğunu doğrulayabilmemiz için e-postanızı
+            mümkünse <strong>hesabınıza kayıtlı e-posta adresinden</strong> gönderin ve şu
+            bilgileri ekleyin:
+          </p>
+          <ul style="margin-bottom: 10px;">
+            <li>Konu satırı: <code>Hesap Silme Talebi - Fethiye Anonim Sohbet</code></li>
+            <li>Uygulamaya kayıtlı e-posta adresiniz</li>
+            <li>Hatırlıyorsanız uygulama içi kullanıcı adınız (<code>@kullaniciadi</code>)</li>
+            <li>Hesabınızın kalıcı olarak silinmesini talep ettiğinize dair açık beyanınız</li>
+          </ul>
+          <a
+            class="btn-mail"
+            href="mailto:fethiyeanonimsohbet@gmail.com?subject=Hesap%20Silme%20Talebi%20-%20Fethiye%20Anonim%20Sohbet&body=Merhaba%2C%0A%0AFethiye%20Anonim%20Sohbet%20hesab%C4%B1m%C4%B1n%20ve%20ili%C5%9Fkili%20ki%C5%9Fisel%20verilerimin%20kal%C4%B1c%C4%B1%20olarak%20silinmesini%20talep%20ediyorum.%0A%0AKay%C4%B1tl%C4%B1%20E-posta%20Adresim%3A%20%0AKullan%C4%B1c%C4%B1%20Ad%C4%B1m%20(varsa)%3A%20%0AEk%20A%C3%A7%C4%B1klama%3A%20"
+          >
+            E-posta ile Hesap Silme Talebi Gönder
+          </a>
+        </div>
+
+        <p>
+          Kimlik doğrulamasının ardından e-posta talepleri makul inceleme süresi içinde
+          işleme alınır ve silme işlemi tamamlandığında tarafınıza yanıt verilir.
+        </p>
+      </section>
+
+      <section id="silinen-veriler">
+        <h2>3. Kalıcı Olarak Silinen Veriler</h2>
+        <p>
+          Hesap silme işlemi tamamlandığında aşağıdaki veriler Firebase Authentication,
+          Cloud Firestore ve cihaz içi depolamadan kalıcı olarak kaldırılır:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Veri Türü</th>
+                <th>Silme Kapsamı</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Firebase Authentication Hesabı</strong></td>
+                <td>Kullanıcı kimlik doğrulama kaydı (<code>uid</code>), e-posta oturum bilgisi ve giriş erişimi kalıcı olarak silinir.</td>
+              </tr>
+              <tr>
+                <td><strong>Açık Profil ve İstatistikler</strong></td>
+                <td><code>users</code> ve <code>user_stats</code> kayıtları (görünen ad, semt, biyografi, avatar ayarları, profil fotoğrafı, takipçi sayacı, Keşfet ve Hayalet Modu tercihleri) atomik olarak silinir.</td>
+              </tr>
+              <tr>
+                <td><strong>Özel Kullanıcı Verileri</strong></td>
+                <td><code>user_private</code> belgesi (kayıtlı e-posta kopyası, engellenen kullanıcı listesi/metaları, gizlenen sohbetler, okuma zamanları, okundu tercihi ve şart onay kaydı) silinir.</td>
+              </tr>
+              <tr>
+                <td><strong>Kullanıcı Adı ve Anonim Takma Adlar</strong></td>
+                <td><code>usernames</code> ve <code>anonymous_aliases</code> koleksiyonlarındaki size ayrılmış kullanıcı adı ile genel/sohbet bazlı anonim takma ad rezervasyonları kaldırılır.</td>
+              </tr>
+              <tr>
+                <td><strong>Takip İlişkileri</strong></td>
+                <td>Hem sizin yaptığınız hem de size gelen tüm <code>follows</code> kayıtları silinir ve ilgili takipçi sayaçları güncellenir.</td>
+              </tr>
+              <tr>
+                <td><strong>Gönderdiğiniz Mesajlar ve Medyalar</strong></td>
+                <td>Katıldığınız sohbetlerde yalnızca sizin tarafınızdan gönderilmiş tüm metin, ses ve fotoğraf mesajları (açılmamış tek seferlik fotoğraf içerikleri dâhil) silinir.</td>
+              </tr>
+              <tr>
+                <td><strong>FCM Bildirim Tokenları ve Duyuru Kayıtları</strong></td>
+                <td><code>fcmTokens</code> alt koleksiyonundaki cihaz bildirim tokenları ve <code>announcementReads</code> kayıtları silinir.</td>
+              </tr>
+              <tr>
+                <td><strong>Cihaz İçi Yerel Kayıtlar</strong></td>
+                <td>Cihazdaki yerel önbellek, Android Keystore üzerinde tutulan <em>"Beni Hatırla"</em> giriş bilgileri ve uygulama kilidi PIN verileri temizlenir.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="saklanan-veriler">
+        <h2>4. Saklanabilecek Kayıtlar ve Gerekçeleri</h2>
+        <p>
+          Platform güvenliği, diğer kullanıcıların haklarının korunması, kötüye kullanımın
+          önlenmesi ve hukuki yükümlülüklerin yerine getirilmesi amacıyla aşağıdaki sınırlı
+          kayıtlar hesap silindikten sonra da sistemde tutulabilir:
+        </p>
+        <ul>
+          <li>
+            <strong>Karşı Tarafın Mesajları ve Kapanmış Sohbet Kaydı (<code>chats</code>):</strong>
+            Birlikte sohbet ettiğiniz diğer kullanıcının kendi gönderdiği mesajlar silinmez;
+            sohbet yeni mesajlara kalıcı olarak kapatılır (<code>status: closed</code>) ve son
+            mesaj size aitse önizleme metni <em>"Bu hesap silindi"</em> olarak güncellenir.
+          </li>
+          <li>
+            <strong>Güvenlik, Moderasyon ve Kötüye Kullanım Önleme Kayıtları:</strong>
+            Geçmişte tarafınızla ilişkili oluşturulmuş kullanıcı şikâyetleri
+            (<code>reports</code>), yönetici bildirim kayıtları (<code>notifications</code>)
+            ve yasaklama itirazı / itiraz kilidi kayıtları (<code>ban_appeals</code>,
+            <code>ban_appeal_locks</code>) topluluk güvenliğini sağlamak ve yaptırımların
+            etkisiz hâle getirilmesini önlemek amacıyla makul süreyle saklanabilir.
+          </li>
+          <li>
+            <strong>Anonimleştirilmiş Ayrılma Geri Bildirimi:</strong>
+            Silme işleminin 2. aşamasında seçtiğiniz ayrılma nedeni ve varsa ek açıklamanız
+            (<code>account_deletion_feedback</code>), adınız, e-posta adresiniz veya kullanıcı
+            kimliğiniz (<code>uid</code>) olmadan, tek yönlü SHA-256 özet kimliği altında
+            yalnızca hizmet iyileştirme istatistiği olarak tutulur.
+          </li>
+          <li>
+            <strong>Yasal Yükümlülükler ve Üçüncü Taraf Altyapı Günlükleri:</strong>
+            Yetkili resmî makamların bağlayıcı taleplerine yanıt verebilmek için mevzuatın
+            zorunlu kıldığı durumlarda ilgili kayıtlar saklanabilir. Ayrıca Google Firebase
+            ve Google AdMob altyapılarının standart teknik güvenlik/yedekleme günlükleri
+            Google'ın kendi saklama politikalarına tabidir.
+          </li>
+        </ul>
+      </section>
+
+      <section id="dondurma-farki">
+        <h2>5. Alternatif: Hesabı Dondurma (Verileri Silmeden Gizleme)</h2>
+        <p>
+          Hesabınızı kalıcı olarak silmek istemiyor, yalnızca uygulamaya ara vermek
+          istiyorsanız uygulama içinden <strong>Ayarlar &gt; HESAP VE GÜVENLİK &gt; Hesabı
+          Dondur</strong> seçeneğini kullanabilirsiniz. Hesabınızı dondurduğunuzda profiliniz
+          Keşfet ve aramalardan gizlenir, çevrimiçi durumunuz saklanır ve sohbetleriniz ile
+          verileriniz silinmeden korunur. Tekrar giriş yaptığınızda hesabınız yeniden
+          etkinleşir.
+        </p>
+      </section>
+
+      <section id="iletisim">
+        <h2>6. İletişim ve İlgili Bağlantılar</h2>
+        <div class="contact-box">
+          <strong>Veri Sorumlusu ve Destek İletişimi:</strong><br />
+          Uygulama: Fethiye Anonim Sohbet (<code>com.fethiye.anonimsohbet</code>)<br />
+          E-posta: <a class="ext" href="mailto:fethiyeanonimsohbet@gmail.com">fethiyeanonimsohbet@gmail.com</a><br />
+          Gizlilik Politikası: <a class="ext" href="/privacy-policy.html">https://fethiyeanonimsohbet.com/privacy-policy.html</a><br />
+          Resmî Web Adresi: <a class="ext" href="https://fethiyeanonimsohbet.com">https://fethiyeanonimsohbet.com</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer>
+    &copy; 2026 Fethiye Anonim Sohbet. Tüm hakları saklıdır.
+  </footer>
+</body>
+</html>
