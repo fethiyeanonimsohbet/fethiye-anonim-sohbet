@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gizlilik Politikası — Fethiye Anonim Sohbet</title>
+  <meta
+    name="description"
+    content="Fethiye Anonim Sohbet Android ve web uygulaması Gizlilik Politikası ve KVKK Aydınlatma Metni."
+  />
+  <meta name="robots" content="index, follow" />
+  <style>
+    :root {
+      --navy: #0b2545;
+      --ocean: #0b4f6c;
+      --teal: #0d9488;
+      --teal-soft: #ecfeff;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --bg: #f8fafc;
+      --card: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--slate-900);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #061c4e 0%, #0b4f6c 55%, #0d9488 100%);
+      color: #ffffff;
+      padding: 44px 20px 38px;
+    }
+
+    .hero-inner {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #a5f3fc;
+      margin-bottom: 10px;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(26px, 4vw, 34px);
+      line-height: 1.2;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 680px;
+      color: #e2e8f0;
+      font-size: 15px;
+    }
+
+    .meta-bar {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-size: 13px;
+      color: #cffafe;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: -18px auto 48px;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--slate-200);
+      border-radius: 18px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+      padding: 28px 24px;
+    }
+
+    @media (min-width: 640px) {
+      .card {
+        padding: 36px 40px;
+      }
+    }
+
+    .toc {
+      background: var(--teal-soft);
+      border: 1px solid #cffafe;
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 28px;
+    }
+
+    .toc-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .toc ol {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 6px 20px;
+      font-size: 14px;
+    }
+
+    .toc a {
+      color: var(--ocean);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .toc a:hover {
+      text-decoration: underline;
+    }
+
+    section {
+      padding-top: 22px;
+      margin-top: 22px;
+      border-top: 1px solid var(--slate-100);
+    }
+
+    section:first-of-type {
+      border-top: none;
+      margin-top: 0;
+      padding-top: 0;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      margin: 16px 0 8px;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ocean);
+    }
+
+    p {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: var(--slate-700);
+    }
+
+    ul {
+      margin: 8px 0 14px;
+      padding-left: 22px;
+      color: var(--slate-700);
+      font-size: 15px;
+    }
+
+    li {
+      margin-bottom: 7px;
+    }
+
+    strong {
+      color: var(--slate-900);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 18px;
+      border: 1px solid var(--slate-200);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      min-width: 540px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--slate-100);
+      vertical-align: top;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: var(--navy);
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .callout {
+      background: #f8fafc;
+      border-left: 4px solid var(--teal);
+      border-radius: 0 10px 10px 0;
+      padding: 14px 16px;
+      margin: 14px 0;
+      font-size: 14.5px;
+      color: var(--slate-700);
+    }
+
+    .contact-box {
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-top: 12px;
+    }
+
+    a.ext {
+      color: var(--ocean);
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    footer {
+      max-width: 860px;
+      margin: 22px auto 0;
+      padding: 0 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--slate-600);
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">Fethiye Anonim Sohbet • Gizlilik ve KVKK</span>
+      <h1>Gizlilik Politikası</h1>
+      <p>
+        Bu Gizlilik Politikası, <strong>Fethiye Anonim Sohbet</strong> mobil ve web uygulamasını
+        (Android paket kimliği: <code>com.fethiye.anonimsohbet</code>) kullanırken hangi
+        verilerin işlendiğini, nasıl korunduğunu, hangi hizmet sağlayıcılarla paylaşıldığını
+        ve haklarınızı açıklar.
+      </p>
+      <div class="meta-bar">
+        <span><strong>Son Güncelleme:</strong> 9 Aralık 2026</span>
+        <span><strong>Alan Adı:</strong> fethiyeanonimsohbet.com</span>
+        <span><strong>İletişim:</strong> fethiyeanonimsohbet@gmail.com</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="card">
+      <nav class="toc" aria-label="İçindekiler">
+        <p class="toc-title">İçindekiler</p>
+        <ol>
+          <li><a href="#kapsam">1. Kapsam ve Sorumlu Bilgileri</a></li>
+          <li><a href="#toplanan-veriler">2. Toplanan ve İşlenen Veriler</a></li>
+          <li><a href="#kullanma-amaci">3. Verilerin İşlenme Amaçları</a></li>
+          <li><a href="#ucuncu-taraf">4. Firebase, FCM ve AdMob Paylaşımları</a></li>
+          <li><a href="#cihaz-guvenligi">5. Cihaz İçi Depolama ve İzinler</a></li>
+          <li><a href="#saklama-silme">6. Veri Saklama, Hesap Dondurma ve Silme</a></li>
+          <li><a href="#yas-siniri">7. Çocukların Gizliliği</a></li>
+          <li><a href="#haklar">8. KVKK Kapsamındaki Haklarınız</a></li>
+          <li><a href="#degisiklikler">9. Politika Değişiklikleri ve İletişim</a></li>
+        </ol>
+      </nav>
+
+      <section id="kapsam">
+        <h2>1. Kapsam ve Sorumlu Bilgileri</h2>
+        <p>
+          <strong>Fethiye Anonim Sohbet</strong>, Fethiye ve çevresindeki kullanıcıların
+          güvenli ve saygılı biçimde birebir anonim sohbet edebilmesi için geliştirilmiştir.
+          Uygulamayı kullanarak ve kayıt aşamasında Kullanım Şartları ile Topluluk Kuralları'nı
+          onaylayarak, kişisel verilerinizin bu Gizlilik Politikası çerçevesinde işlenmesi
+          hakkında bilgilendirilmiş olursunuz.
+        </p>
+        <ul>
+          <li><strong>Uygulama Adı:</strong> Fethiye Anonim Sohbet</li>
+          <li><strong>Android Paket Adı:</strong> <code>com.fethiye.anonimsohbet</code></li>
+          <li><strong>Resmî Web Adresi:</strong> https://fethiyeanonimsohbet.com</li>
+          <li><strong>Gizlilik ve Destek E-postası:</strong> <a class="ext" href="mailto:fethiyeanonimsohbet@gmail.com">fethiyeanonimsohbet@gmail.com</a></li>
+        </ul>
+      </section>
+
+      <section id="toplanan-veriler">
+        <h2>2. Toplanan ve İşlenen Veriler</h2>
+        <p>
+          Uygulama yalnızca sohbet, profil, bildirim, güvenlik ve reklam sunumu işlevlerinin
+          çalışması için gereken verileri işler:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Veri Kategorisi</th>
+                <th>İşlenen Bilgiler</th>
+                <th>Görünürlük / Kaynak</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Hesap ve Kimlik Doğrulama (Firebase Auth)</strong></td>
+                <td>E-posta adresi, Firebase kullanıcı kimliği (UID), e-posta doğrulama durumu, şifre sıfırlama/PIN kurtarma işlem kayıtları.</td>
+                <td>E-posta adresiniz diğer kullanıcılara gösterilmez; yalnızca hesap doğrulama ve güvenlik için saklanır.</td>
+              </tr>
+              <tr>
+                <td><strong>Açık Profil Bilgileri</strong></td>
+                <td>Benzersiz kullanıcı adı, görünen ad, seçilen Fethiye semti, avatar rengi ve simgesi, biyografi, Keşfet görünürlüğü, Hayalet Modu tercihi, son görülme zamanı.</td>
+                <td>Açık profiliniz Keşfet veya arama ekranında görünür; Hayalet Modu etkinleştirildiğinde çevrimiçi bilginiz gizlenir.</td>
+              </tr>
+              <tr>
+                <td><strong>Özel Kullanıcı Tercihleri</strong></td>
+                <td>Engellenen kullanıcı listesi ve engelleme meta kayıtları, gizlenen sohbet kimlikleri, okundu bilgisi tercihi, sohbet bazlı son okuma zamanları, Kullanım Şartları onay sürümü ve tarihi, hesap dondurma/silme durum bilgileri.</td>
+                <td>Yalnızca hesabınıza özeldir (<code>user_private</code>); diğer kullanıcılarla paylaşılmaz.</td>
+              </tr>
+              <tr>
+                <td><strong>Sohbet, Takip ve Mesajlar</strong></td>
+                <td>1'e 1 sohbet katılımcı kayıtları, sohbete özel rastgele oluşturulan anonim takma adlar (<code>fethiyeanon...</code>), profil açma/görme istekleri, takip ilişkileri, metin mesajları, ses kayıtları ve sohbet fotoğrafları.</td>
+                <td>Anonim sohbet başlatıldığında karşı taraf gerçek profiliniz yerine sohbete özel anonim takma adınızı görür; siz profilinizi açana kadar gerçek kimliğiniz gizli kalır.</td>
+              </tr>
+              <tr>
+                <td><strong>Tek Seferlik Fotoğraflar</strong></td>
+                <td>"Tek seferlik" modunda gönderilen fotoğrafların geçici görsel verisi.</td>
+                <td>İzole kayıt alanında tutulur; alıcı fotoğrafı açtığı anda okundu/açıldı olarak işaretlenir ve görsel içeriği sunucudan kalıcı olarak silinir.</td>
+              </tr>
+              <tr>
+                <td><strong>Güvenlik ve Moderasyon</strong></td>
+                <td>Kullanıcı şikâyet bildirimleri (sebep ve açıklama), yasaklama itiraz başvuruları (gerekçe, durum, yönetici değerlendirme notu), yönetici bildirimleri ve sistem duyuru okunma kayıtları.</td>
+                <td>Topluluk güvenliği ve kural ihlallerinin incelenmesi için işlenir.</td>
+              </tr>
+              <tr>
+                <td><strong>Anlık Bildirim Belirteçleri (FCM)</strong></td>
+                <td>Android Firebase Cloud Messaging (FCM) cihaz kayıt tokenı, platform türü (<code>android</code>) ve token güncellenme zamanı.</td>
+                <td>Yalnızca size gelen yeni mesaj bildirimlerini (uygulama kapalıyken dâhil) cihazınıza iletmek için kullanılır.</td>
+              </tr>
+              <tr>
+                <td><strong>Reklam Verileri (Google AdMob)</strong></td>
+                <td>Android Reklam Kimliği (AAID), IP adresi, cihaz modeli/işletim sistemi bilgileri, reklam gösterim, tıklama ve ödüllü video tamamlama sinyalleri.</td>
+                <td>Google AdMob SDK tarafından banner ve isteğe bağlı ödüllü video reklamların sunulması ve kötüye kullanım önleme için işlenir.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="kullanma-amaci">
+        <h2>3. Verilerin İşlenme Amaçları</h2>
+        <ul>
+          <li>Üyelik oluşturma, e-posta doğrulama ve hesap güvenliğinizi sağlama,</li>
+          <li>Fethiye ve çevresindeki kullanıcılarla anonim veya gerçek profille birebir mesajlaşma, ses kaydı ve fotoğraf paylaşımı sunma,</li>
+          <li>Sohbet sırasında tek taraflı anonimlik, karşılıklı profil açma ve ödüllü reklam karşılığı profil işlemi taleplerini doğrulama,</li>
+          <li>Engelleme, şikâyet inceleme, yasaklama ve tek seferlik itiraz süreçlerini yürüterek topluluk güvenliğini koruma,</li>
+          <li>Uygulama açıkken, arka plandayken veya tamamen kapatılmışken yeni mesaj bildirimlerini cihazınıza ulaştırma,</li>
+          <li>Uygulamanın ücretsiz sunulabilmesi için banner ve kullanıcı isteğine bağlı ödüllü video reklamlarını gösterme,</li>
+          <li>Hukuki yükümlülüklerin yerine getirilmesi ve yetkili makam taleplerinin karşılanması.</li>
+        </ul>
+      </section>
+
+      <section id="ucuncu-taraf">
+        <h2>4. Hizmet Sağlayıcılar (Firebase, FCM ve Google AdMob)</h2>
+        <p>
+          Fethiye Anonim Sohbet verilerinizi üçüncü taraflara satmaz veya kiralamaz.
+          Uygulama altyapısı için yalnızca aşağıdaki Google teknik servisleri kullanılır:
+        </p>
+
+        <h3>4.1. Google Firebase (Authentication, Cloud Firestore ve Cloud Functions)</h3>
+        <p>
+          Hesap doğrulama, veri tabanı saklama ve sunucu tarafı bildirim tetikleme işlemleri
+          Google Firebase altyapısı üzerinden yürütülür. Veritabanı kayıtları güvenlik
+          kurallarıyla sınırlandırılmıştır; hiçbir kullanıcı başka bir kullanıcının
+          <code>user_private</code> (e-posta, engelleme listesi, FCM token) verilerine erişemez.
+          Veriler Google Cloud'un yurt dışındaki sunucularında (birincil Cloud Firestore
+          sunucuları dâhil) barındırılmaktadır.
+        </p>
+
+        <h3>4.2. Firebase Cloud Messaging (FCM) Bildirimleri</h3>
+        <p>
+          Bildirim izni verdiğinizde Android cihazınız için üretilen FCM tokenı hesabınızın
+          özel <code>fcmTokens</code> alt koleksiyonuna kaydedilir. Bir sohbette size yeni mesaj
+          geldiğinde Cloud Functions üzerinden yalnızca alıcının kayıtlı tokenına bildirim
+          gönderilir. <strong>Gizlilik ilkesi gereği:</strong> Anonim sohbetlerde bildirim
+          başlığında gönderenin gerçek kullanıcı adı asla yer almaz; yalnızca sohbete özel
+          anonim takma ad gösterilir. Tek seferlik fotoğraflar bildirimde önizlenmez.
+        </p>
+
+        <h3>4.3. Google AdMob Reklamları</h3>
+        <p>
+          Uygulama, Android sürümünde Google AdMob SDK'sını kullanır:
+        </p>
+        <ul>
+          <li>Ana uygulama ekranlarının alt kısmında sabit <strong>Banner</strong> reklamı gösterilir.</li>
+          <li>Anonim sohbette kullanıcının kendi açık seçimiyle başlattığı <em>"Gerçek Profilimi Aç"</em> ve <em>"Profilini Görmek İstiyorum"</em> işlemleri öncesinde <strong>Ödüllü Video</strong> reklamı sunulur.</li>
+          <li>Google AdMob; reklam sunumu, sıklık sınırı, ölçümleme ve sahtecilik önleme amaçlarıyla cihaz reklam kimliği, IP adresi ve uygulama içi reklam etkileşimi gibi verileri kendi gizlilik politikasına göre işleyebilir.</li>
+        </ul>
+        <p>
+          Google'ın reklam ve verileri nasıl işlediği hakkında detaylı bilgiye{" "}
+          <a class="ext" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
+            Google Gizlilik Politikası
+          </a>{" "}
+          sayfasından ulaşabilirsiniz. Cihazınızın Android ayarlarından reklam kimliğinizi
+          sıfırlayabilir veya kişiselleştirilmiş reklamları sınırlandırabilirsiniz.
+        </p>
+      </section>
+
+      <section id="cihaz-guvenligi">
+        <h2>5. Cihaz İçi Depolama, Güvenlik ve Cihaz İzinleri</h2>
+
+        <h3>5.1. Yerel Cihaz Güvenliği</h3>
+        <ul>
+          <li>
+            <strong>"Beni Hatırla" Özelliği:</strong> Android uygulamasında giriş ekranında
+            "Beni Hatırla" seçilirse e-posta ve şifreniz yalnızca kendi cihazınızda
+            <strong>Android Keystore (AES-256/GCM)</strong> donanım/sistem anahtarıyla
+            şifrelenerek saklanır. Web sürümünde şifre tarayıcı depolamasına kaydedilmez.
+          </li>
+          <li>
+            <strong>Uygulama Kilidi (4 Haneli PIN):</strong> Etkinleştirirseniz PIN kodunuz
+            düz metin olarak değil, tuzlanmış özet (hash) hâlinde Android Keystore (AES/GCM)
+            ile şifrelenerek yalnızca cihazınızda tutulur; sunucuya gönderilmez.
+          </li>
+          <li>
+            <strong>Ekran Görüntüsü Koruması:</strong> Tek seferlik fotoğraf görüntüleme ve
+            PIN kilidi ekranlarında Android yerel <code>FLAG_SECURE</code> koruması uygulanır.
+          </li>
+        </ul>
+
+        <h3>5.2. Android Uygulama İzinleri</h3>
+        <ul>
+          <li><strong>İnternet (<code>INTERNET</code>):</strong> Sohbet mesajlaşması, Firebase bağlantısı ve AdMob reklamları için.</li>
+          <li><strong>Bildirimler (<code>POST_NOTIFICATIONS</code>):</strong> Android 13 ve üzeri cihazlarda yeni mesaj bildirimlerini göstermek için (isteğe bağlı izin).</li>
+          <li><strong>Kamera ve Medya (<code>CAMERA</code>, <code>READ_MEDIA_IMAGES</code>):</strong> Yalnızca kullanıcı sohbet veya profil için fotoğraf çekmek ya da galeriden seçmek istediğinde kullanılır; arka planda tarama yapılmaz.</li>
+          <li><strong>Mikrofon (<code>RECORD_AUDIO</code>):</strong> Yalnızca kullanıcı sohbette sesli mesaj kaydetme butonuna bastığında ses kaydı almak için kullanılır.</li>
+        </ul>
+        <div class="callout">
+          Uygulama konum (GPS), rehber (kişiler), arama geçmişi veya SMS verilerinize
+          <strong>erişmez</strong>. Semt bilgisi yalnızca profil ayarında kullanıcının kendi seçimiyle girilir.
+        </div>
+      </section>
+
+      <section id="saklama-silme">
+        <h2>6. Veri Saklama, Hesap Dondurma ve Silme</h2>
+        <p>
+          Verileriniz hesabınız aktif olduğu sürece ve hizmetin güvenliğini sağlamak için
+          gereken makul süre boyunca saklanır. Uygulama içinde iki farklı hesap kontrolü bulunur:
+        </p>
+
+        <h3>6.1. Hesabı Dondurma</h3>
+        <p>
+          <strong>Ayarlar &gt; Hesabı Dondur</strong> seçildiğinde profiliniz Keşfet ve aramalardan
+          gizlenir, sohbet bildirimleri durdurulur ve verileriniz silinmeden korunur. Tekrar
+          giriş yaptığınızda hesabınızı yeniden etkinleştirebilirsiniz.
+        </p>
+
+        <h3>6.2. Hesabı Kalıcı Olarak Silme</h3>
+        <p>
+          <strong>Ayarlar &gt; Hesabı Kalıcı Olarak Sil</strong> adımlarını tamamladığınızda
+          (şifre doğrulaması sonrasında):
+        </p>
+        <ul>
+          <li>
+            <strong>Silinen Veriler:</strong> Açık profiliniz (<code>users</code>), takipçi
+            istatistikleriniz (<code>user_stats</code>), özel kullanıcı verileriniz
+            (<code>user_private</code>), duyuru okunma kayıtlarınız, kayıtlı FCM bildirim
+            tokenlarınız (<code>fcmTokens</code>), kullanıcı adı ve anonim takma ad
+            rezervasyonlarınız, takip ilişkileriniz, kendi gönderdiğiniz tüm mesajlar (açılmamış
+            tek seferlik fotoğraf içerikleri dâhil), cihazdaki "Beni Hatırla" kaydınız ve
+            Firebase Authentication hesabınız silinir; aktif sohbetler yeni mesajlara kapatılır.
+          </li>
+          <li>
+            <strong>Güvenlik ve Bütünlük İçin Saklanan Kayıtlar:</strong> Sohbet ettiğiniz
+            diğer kullanıcının kendi mesajları, kötüye kullanımı önlemek amacıyla geçmiş
+            şikâyet ve yasaklama itiraz kayıtları ile kişisel kimlik bilgisi (ad/e-posta/UID)
+            içermeyen anonimleştirilmiş ayrılma nedeni geri bildirimi sistemde kalabilir.
+          </li>
+        </ul>
+        <p>
+          Uygulamaya erişemiyorsanız hesabınızın ve ilişkili kişisel verilerinizin silinmesini
+          kayıtlı e-posta adresinizden{" "}
+          <a class="ext" href="mailto:fethiyeanonimsohbet@gmail.com">fethiyeanonimsohbet@gmail.com</a>{" "}
+          adresine yazarak talep edebilirsiniz.
+        </p>
+      </section>
+
+      <section id="yas-siniri">
+        <h2>7. Çocukların Gizliliği</h2>
+        <p>
+          Fethiye Anonim Sohbet, <strong>18 yaşın altındaki</strong> bireylere yönelik
+          değildir ve bilerek 18 yaş altı kullanıcılardan kişisel veri toplamaz. 18 yaşından
+          küçük bir kullanıcıya ait hesap veya veri tespit edilmesi hâlinde ilgili hesap
+          incelenerek kalıcı olarak kapatılır ve veriler silinir. Şüpheli durumları{" "}
+          <a class="ext" href="mailto:fethiyeanonimsohbet@gmail.com">fethiyeanonimsohbet@gmail.com</a>{" "}
+          adresine bildirebilirsiniz.
+        </p>
+      </section>
+
+      <section id="haklar">
+        <h2>8. 6698 Sayılı KVKK Kapsamındaki Haklarınız</h2>
+        <p>KVKK'nın 11. maddesi uyarınca aşağıdaki haklara sahipsiniz:</p>
+        <ul>
+          <li>Kişisel verilerinizin işlenip işlenmediğini ve işlenme amacını öğrenme,</li>
+          <li>Verilerinizin yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,</li>
+          <li>Eksik veya yanlış işlenen kişisel verilerin düzeltilmesini isteme,</li>
+          <li>Şartları oluştuğunda kişisel verilerin silinmesini veya yok edilmesini talep etme,</li>
+          <li>Düzeltme ve silme işlemlerinin verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme,</li>
+          <li>Kanuna aykırı işleme nedeniyle zarara uğramanız hâlinde zararın giderilmesini talep etme.</li>
+        </ul>
+      </section>
+
+      <section id="degisiklikler">
+        <h2>9. Politika Değişiklikleri ve İletişim</h2>
+        <p>
+          Uygulamaya yeni özellikler eklendikçe veya mevzuat güncellendikçe bu Gizlilik
+          Politikası güncellenebilir. Güncel sürüm her zaman bu sayfa üzerinden yayımlanır ve
+          sayfanın üst kısmındaki "Son Güncelleme" tarihi yenilenir.
+        </p>
+        <div class="contact-box">
+          <strong>İletişim ve Veri Talepleri:</strong><br />
+          Uygulama: Fethiye Anonim Sohbet<br />
+          E-posta: <a class="ext" href="mailto:fethiyeanonimsohbet@gmail.com">fethiyeanonimsohbet@gmail.com</a><br />
+          Web: <a class="ext" href="https://fethiyeanonimsohbet.com">https://fethiyeanonimsohbet.com</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer>
+    &copy; 2026 Fethiye Anonim Sohbet. Tüm hakları saklıdır.
+  </footer>
+</body>
+</html>
