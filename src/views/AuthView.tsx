@@ -106,6 +106,7 @@ export const AuthView: React.FC = () => {
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetSuccess, setResetSuccess] = useState<string | null>(null);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [isAdultConfirmed, setIsAdultConfirmed] = useState(false);
   const [termsReaderTarget, setTermsReaderTarget] = useState<TermsReaderTarget | null>(null);
   const hasUserEditedLoginRef = React.useRef(false);
 
@@ -244,6 +245,11 @@ export const AuthView: React.FC = () => {
       return;
     }
 
+    if (!isAdultConfirmed) {
+      setErrorMsg('Kayıt olmak için 18 yaşında veya daha büyük olduğunuzu onaylamalısınız.');
+      return;
+    }
+
     if (!acceptedTerms) {
       setErrorMsg(
         "Kayıt olmak için Kullanım Şartları'nı ve Topluluk Kuralları'nı okuyup kabul etmelisiniz."
@@ -263,7 +269,8 @@ export const AuthView: React.FC = () => {
         avatarIcon,
         bio,
         undefined,
-        acceptedTerms
+        acceptedTerms,
+        isAdultConfirmed
       );
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
@@ -295,6 +302,11 @@ export const AuthView: React.FC = () => {
       return;
     }
 
+    if (!isAdultConfirmed) {
+      setErrorMsg('Devam etmek için 18 yaşında veya daha büyük olduğunuzu onaylamalısınız.');
+      return;
+    }
+
     if (!acceptedTerms) {
       setErrorMsg(
         "Devam etmek için Kullanım Şartları'nı ve Topluluk Kuralları'nı okuyup kabul etmelisiniz."
@@ -311,7 +323,8 @@ export const AuthView: React.FC = () => {
         avatarIcon,
         bio,
         undefined,
-        acceptedTerms
+        acceptedTerms,
+        isAdultConfirmed
       );
     } catch (err) {
       setErrorMsg((err as Error)?.message || 'Profil oluşturulurken hata oluştu.');
@@ -486,6 +499,28 @@ export const AuthView: React.FC = () => {
               </div>
             </div>
 
+            <div className="p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80">
+              <label
+                htmlFor="setup-age-consent"
+                className="flex items-start gap-2.5 cursor-pointer select-none"
+              >
+                <input
+                  id="setup-age-consent"
+                  type="checkbox"
+                  checked={isAdultConfirmed}
+                  disabled={isLoading}
+                  onChange={(e) => {
+                    setIsAdultConfirmed(e.target.checked);
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-teal-600 focus:ring-teal-500 focus:ring-offset-0 bg-white dark:bg-slate-900 cursor-pointer accent-teal-600 flex-shrink-0"
+                />
+                <span className="text-[11.5px] font-semibold leading-relaxed text-slate-700 dark:text-slate-200">
+                  18 yaşında veya daha büyüğüm.
+                </span>
+              </label>
+            </div>
+
             <TermsConsentCheckbox
               id="setup-terms-consent"
               checked={acceptedTerms}
@@ -499,7 +534,7 @@ export const AuthView: React.FC = () => {
 
             <button
               type="submit"
-              disabled={isLoading || usernameStatus === 'taken' || !acceptedTerms}
+              disabled={isLoading || usernameStatus === 'taken' || !acceptedTerms || !isAdultConfirmed}
               className="w-full py-3 bg-gradient-to-r from-cyan-400 via-teal-600 to-sky-900 hover:brightness-105 text-white rounded-full font-bold text-sm shadow-lg shadow-teal-700/25 transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? 'Kaydediliyor...' : 'Sohbete Başla!'}
@@ -940,6 +975,28 @@ export const AuthView: React.FC = () => {
               )}
             </div>
 
+            <div className="p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80">
+              <label
+                htmlFor="register-age-consent"
+                className="flex items-start gap-2.5 cursor-pointer select-none"
+              >
+                <input
+                  id="register-age-consent"
+                  type="checkbox"
+                  checked={isAdultConfirmed}
+                  disabled={isLoading}
+                  onChange={(e) => {
+                    setIsAdultConfirmed(e.target.checked);
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-teal-600 focus:ring-teal-500 focus:ring-offset-0 bg-white dark:bg-slate-900 cursor-pointer accent-teal-600 flex-shrink-0"
+                />
+                <span className="text-[11.5px] font-semibold leading-relaxed text-slate-700 dark:text-slate-200">
+                  18 yaşında veya daha büyüğüm.
+                </span>
+              </label>
+            </div>
+
             <TermsConsentCheckbox
               id="register-terms-consent"
               checked={acceptedTerms}
@@ -953,7 +1010,7 @@ export const AuthView: React.FC = () => {
 
             <button
               type="submit"
-              disabled={isLoading || usernameStatus === 'taken' || !acceptedTerms}
+              disabled={isLoading || usernameStatus === 'taken' || !acceptedTerms || !isAdultConfirmed}
               className="w-full py-2.5 bg-gradient-to-r from-cyan-400 via-teal-600 to-blue-900 hover:brightness-105 text-white rounded-full font-bold text-sm shadow-lg shadow-teal-700/25 transition-all active:scale-98 disabled:opacity-50 mt-1 cursor-pointer"
             >
               {isLoading ? 'Hesap Oluşturuluyor...' : 'Kaydı Tamamla'}

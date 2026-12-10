@@ -116,7 +116,8 @@ interface AuthContextType {
     avatarIcon: string,
     bio: string,
     district?: FethiyeDistrict,
-    acceptedTerms?: boolean
+    acceptedTerms?: boolean,
+    isAdultConfirmed?: boolean
   ) => Promise<void>;
   loginWithEmail: (email: string, pass: string) => Promise<void>;
   sendVerificationEmail: () => Promise<void>;
@@ -128,7 +129,8 @@ interface AuthContextType {
     avatarIcon: string,
     bio: string,
     district?: FethiyeDistrict,
-    acceptedTerms?: boolean
+    acceptedTerms?: boolean,
+    isAdultConfirmed?: boolean
   ) => Promise<void>;
   updateUserProfile: (data: Partial<UserProfile>) => Promise<void>;
   toggleGhostMode: (enabled: boolean) => Promise<void>;
@@ -855,13 +857,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     avatarIcon: string,
     bio: string,
     district?: FethiyeDistrict,
-    acceptedTerms = false
+    acceptedTerms = false,
+    isAdultConfirmed = false
   ) => {
     isRegisteringRef.current = true;
     let createdUser: User | null = null;
     let claimedUsername = '';
 
     try {
+      if (!isAdultConfirmed) {
+        throw new Error(
+          'Kayıt olmak için 18 yaşında veya daha büyük olduğunuzu onaylamalısınız.'
+        );
+      }
+
       if (!acceptedTerms) {
         throw new Error(
           "Kayıt olmak için Kullanım Şartları'nı ve Topluluk Kuralları'nı okuyup kabul etmelisiniz."
@@ -958,6 +967,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         createdAt: nowIso,
         lastSeen: nowIso,
         showInDiscover: true,
+        ageConfirmedAt: nowIso,
         ...(district ? { fethiyeDistrict: district } : {}),
       };
 
@@ -1218,9 +1228,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     avatarIcon: string,
     bio: string,
     district?: FethiyeDistrict,
-    acceptedTerms = false
+    acceptedTerms = false,
+    isAdultConfirmed = false
   ) => {
     if (!currentUser) throw new Error('Oturum açılmamış.');
+    if (!isAdultConfirmed) {
+      throw new Error(
+        'Devam etmek için 18 yaşında veya daha büyük olduğunuzu onaylamalısınız.'
+      );
+    }
     if (!acceptedTerms) {
       throw new Error(
         "Devam etmek için Kullanım Şartları'nı ve Topluluk Kuralları'nı okuyup kabul etmelisiniz."
@@ -1262,6 +1278,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         createdAt: nowIso,
         lastSeen: nowIso,
         showInDiscover: true,
+        ageConfirmedAt: nowIso,
         ...(district ? { fethiyeDistrict: district } : {}),
       };
 

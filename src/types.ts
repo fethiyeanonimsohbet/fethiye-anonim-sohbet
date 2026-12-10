@@ -68,6 +68,7 @@ export interface UserProfile {
   isOnline?: boolean;
   followersCount?: number;
   showInDiscover?: boolean;
+  ageConfirmedAt?: string;
 }
 
 export interface Follow {

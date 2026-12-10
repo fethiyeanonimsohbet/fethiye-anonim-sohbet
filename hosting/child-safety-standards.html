@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fethiye Anonim Sohbet – Çocuk Güvenliği Standartları</title>
+  <meta
+    name="description"
+    content="Fethiye Anonim Sohbet uygulaması Google Play Çocuk Güvenliği Standartları, CSAE/CSAM sıfır tolerans politikası, bildirim süreci ve çocuk güvenliği iletişim noktası."
+  />
+  <meta name="robots" content="index, follow" />
+  <style>
+    :root {
+      --navy: #0b2545;
+      --ocean: #0b4f6c;
+      --teal: #0d9488;
+      --teal-soft: #ecfeff;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
+      --rose-text: #9f1239;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --amber-text: #92400e;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --bg: #f8fafc;
+      --card: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--slate-900);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #061c4e 0%, #0b4f6c 55%, #0d9488 100%);
+      color: #ffffff;
+      padding: 44px 20px 38px;
+    }
+
+    .hero-inner {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #a5f3fc;
+      margin-bottom: 10px;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(24px, 4vw, 33px);
+      line-height: 1.22;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 700px;
+      color: #e2e8f0;
+      font-size: 15px;
+    }
+
+    .meta-bar {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-size: 13px;
+      color: #cffafe;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: -18px auto 48px;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--slate-200);
+      border-radius: 18px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+      padding: 28px 22px;
+    }
+
+    @media (min-width: 640px) {
+      .card {
+        padding: 36px 40px;
+      }
+    }
+
+    .toc {
+      background: var(--teal-soft);
+      border: 1px solid #cffafe;
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 28px;
+    }
+
+    .toc-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .toc ol {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 6px 20px;
+      font-size: 14px;
+    }
+
+    .toc a {
+      color: var(--ocean);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .toc a:hover {
+      text-decoration: underline;
+    }
+
+    section {
+      padding-top: 22px;
+      margin-top: 22px;
+      border-top: 1px solid var(--slate-100);
+    }
+
+    section:first-of-type {
+      border-top: none;
+      margin-top: 0;
+      padding-top: 0;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+
+    p {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: var(--slate-700);
+    }
+
+    ul {
+      margin: 8px 0 14px;
+      padding-left: 22px;
+      color: var(--slate-700);
+      font-size: 15px;
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+
+    strong {
+      color: var(--slate-900);
+    }
+
+    code {
+      background: var(--slate-100);
+      color: var(--navy);
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .callout-danger {
+      background: var(--rose-soft);
+      border: 1px solid var(--rose-border);
+      border-left: 4px solid #e11d48;
+      border-radius: 0 12px 12px 0;
+      padding: 15px 18px;
+      margin: 14px 0;
+      font-size: 14.5px;
+      color: var(--rose-text);
+    }
+
+    .callout-warn {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      border-left: 4px solid #d97706;
+      border-radius: 0 12px 12px 0;
+      padding: 15px 18px;
+      margin: 14px 0;
+      font-size: 14.5px;
+      color: var(--amber-text);
+    }
+
+    .callout {
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      border-left: 4px solid var(--teal);
+      border-radius: 0 12px 12px 0;
+      padding: 14px 16px;
+      margin: 14px 0;
+      font-size: 14.5px;
+      color: var(--slate-700);
+    }
+
+    .contact-box {
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-top: 12px;
+    }
+
+    .btn-mail {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0b4f6c 0%, #0d9488 100%);
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .btn-mail:hover {
+      filter: brightness(1.06);
+    }
+
+    a.ext {
+      color: var(--ocean);
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    footer {
+      max-width: 860px;
+      margin: 22px auto 0;
+      padding: 0 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--slate-600);
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">Fethiye Anonim Sohbet • Güvenlik ve Standartlar</span>
+      <h1>Fethiye Anonim Sohbet – Çocuk Güvenliği Standartları</h1>
+      <p>
+        Bu belge, <strong>Fethiye Anonim Sohbet</strong> (Google Play paket adı:
+        <code>com.fethiye.anonimsohbet</code>) uygulamasının çocukların cinsel istismarı ve
+        sömürüsüne (CSAE) ile çocuk cinsel istismarı materyallerine (CSAM) karşı kesin
+        yasağını, mevcut uygulama içi şikâyet ve manuel yönetici inceleme/yasaklama
+        sistemini, yetkili makamlara manuel bildirim prosedürünü, mevcut teknik sınırları
+        ve çocuk güvenliği iletişim noktasını şeffaf biçimde açıklar.
+      </p>
+      <div class="meta-bar">
+        <span><strong>Son Güncelleme:</strong> 10 Aralık 2026</span>
+        <span><strong>Alan Adı:</strong> fethiyeanonimsohbet.com</span>
+        <span><strong>Çocuk Güvenliği İletişimi:</strong> fethiyeanonimsohbet@gmail.com</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="card">
+      <nav class="toc" aria-label="İçindekiler">
+        <p class="toc-title">Standart Başlıkları</p>
+        <ol>
+          <li><a href="#yas-ve-sifir-tolerans">1. Hedef Kitle ve CSAE / CSAM Yasağı</a></li>
+          <li><a href="#yasakli-icerik-ve-davranislar">2. Yasaklanan İçerik ve İstismar Davranışları</a></li>
+          <li><a href="#sikayet-bildirimi">3. Mevcut Uygulama İçi Şikâyet Et Sistemi</a></li>
+          <li><a href="#inceleme-ve-yasaklama">4. Mevcut Manuel Yönetici İncelemesi ve Hesap Yasaklama</a></li>
+          <li><a href="#eksik-ve-tamamlanmamis-surecler">5. Yetkili Makam Bildirimi ve Teknik Sınırlar</a></li>
+          <li><a href="#politika-ve-mevzuat-uyumu">6. Google Play Politikaları ve Yasal Uyum</a></li>
+          <li><a href="#iletisim-noktasi">7. Çocuk Güvenliği İletişim Noktası</a></li>
+        </ol>
+      </nav>
+
+      <section id="yas-ve-sifir-tolerans">
+        <h2>1. Hedef Kitle ve CSAE / CSAM Yasağı</h2>
+        <p>
+          <strong>Fethiye Anonim Sohbet</strong>, yalnızca <strong>18 yaş ve üzerindeki
+          yetişkinlere</strong> yönelik bir birebir sohbet uygulamasıdır. Çocukların cinsel
+          istismarı ve sömürüsü (<strong>CSAE</strong>) ile çocukların cinsel istismarı
+          materyalleri (<strong>CSAM</strong>) platformda kesinlikle yasaktır.
+        </p>
+        <div class="callout-danger">
+          <strong>Kesin Yasak:</strong> 18 yaşın altındaki kişilerin uygulamayı kullanması
+          yasaktır; çocuklara yönelik her türlü cinsel istismar, sömürü, hedef alma veya
+          istismar materyali paylaşımı kesin olarak yasaklanmıştır.
+        </div>
+        <div class="callout-warn">
+          <strong>Mevcut Yaş Kontrolü Durumu:</strong> Kayıt ve eksik profil tamamlama
+          sırasında kullanıcıların <strong>"18 yaşında veya daha büyüğüm."</strong> onay
+          kutusunu işaretlemesi zorunludur; onay verilmeden kayıt veya profil tamamlama
+          işlemi tamamlanamaz ve onayın verildiği zaman kullanıcı kaydında
+          (<code>ageConfirmedAt</code> alanında) saklanır. Ancak bu işlem yalnızca
+          <strong>kullanıcının kendi yaş beyanıdır</strong>; kimlik belgesi veya gerçek
+          yaş doğrulaması değildir. Ayrıca mevcut eski hesaplar için geriye dönük onay
+          kontrolü henüz uygulanmamıştır.
+        </div>
+      </section>
+
+      <section id="yasakli-icerik-ve-davranislar">
+        <h2>2. Yasaklanan İçerik ve İstismar Davranışları</h2>
+        <p>
+          Uygulama genelinde (metin mesajları, ses kayıtları, fotoğraflar, profil bilgileri ve
+          kullanıcı adları dâhil) aşağıdaki içerik ve davranışların tümü kesin olarak yasaktır:
+        </p>
+        <ul>
+          <li>
+            Çocukların cinsel istismarını veya cinsel sömürüsünü gösteren, tasvir eden,
+            özendiren ya da teşvik eden her türlü fotoğraf, ses veya metin içeriği
+            (<strong>CSAM</strong>),
+          </li>
+          <li>
+            Çocukların cinsel amaçlarla hedef alınması, istismarı, çevrimiçi ortamda
+            kandırılması (<em>grooming</em>), yönlendirilmesi veya herhangi bir biçimde
+            sömürülmesi (<strong>CSAE</strong>),
+          </li>
+          <li>
+            Reşit olmayan bireylere yönelik cinsel içerikli talepler, tehditler, şantaj veya
+            uygunsuz iletişim girişimleri,
+          </li>
+          <li>
+            CSAM içeriklerinin talep edilmesi, paylaşılması, saklanması veya bu tür
+            materyallere yönlendirme yapılması.
+          </li>
+        </ul>
+      </section>
+
+      <section id="sikayet-bildirimi">
+        <h2>3. Mevcut Uygulama İçi Şikâyet Et Sistemi</h2>
+        <p>
+          Kullanıcılar, birebir sohbet ekranındaki menüde yer alan
+          <strong>Kullanıcıyı Şikâyet Et</strong> seçeneği üzerinden karşı tarafı yönetime
+          bildirebilir. Mevcut sistem şu şekilde çalışır:
+        </p>
+        <ul>
+          <li>
+            Kullanıcı; mevcut şikâyet nedenlerinden birini (<em>Taciz / Rahatsız Edici
+            Davranış</em>, <em>Uygunsuz / Müstehcen Fotoğraf</em>, <em>Spam / Reklam /
+            Dolandırıcılık</em>, <em>Tehdit / Nefret Söylemi</em>, <em>Kişisel Bilgi
+            İhlali</em> veya <em>Diğer</em>) seçip isteğe bağlı açıklama yazarak bildirimi
+            gönderir. (Mevcut sürümde CSAE/CSAM için ayrı bir şikâyet kategorisi henüz
+            tanımlanmamıştır.)
+          </li>
+          <li>
+            Gönderilen şikâyet kaydı veritabanına (<code>reports</code>)
+            <code>pending</code> (beklemede) durumuyla yazılır.
+          </li>
+          <li>
+            Kullanıcılar ayrıca aynı sohbet menüsündeki <strong>Kullanıcıyı Engelle</strong>
+            seçeneğiyle karşı tarafın kendilerine mesaj göndermesini anında engelleyebilir.
+          </li>
+        </ul>
+      </section>
+
+      <section id="inceleme-ve-yasaklama">
+        <h2>4. Mevcut Manuel Yönetici İncelemesi ve Hesap Yasaklama</h2>
+        <p>
+          Gönderilen tüm şikâyetler doğrudan yalnızca yetkili platform yöneticisinin erişebildiği
+          yönetim panelindeki <strong>Şikâyetler</strong> sekmesine düşer ve
+          <strong>yönetici tarafından manuel olarak incelenir</strong>.
+        </p>
+        <ul>
+          <li>
+            Yönetici ihlal tespit ettiğinde ilgili hesabı yönetim panelinden
+            <strong>manuel olarak yasaklar</strong> (<code>isBanned</code> bayrağı
+            etkinleştirilir) ve şikâyeti işlem yapıldı olarak işaretler.
+          </li>
+          <li>
+            Yasaklanan hesap uygulamaya giriş yaptığında askıya alma ekranına kilitlenir,
+            Keşfet'te gizlenir ve yeni mesaj/bildirim etkileşimi durdurulur.
+          </li>
+          <li>
+            Mevcut uygulamada <strong>otomatik içerik tespiti veya otomatik hesap yasaklama
+            sistemi bulunmamaktadır</strong>; inceleme ve yaptırım yalnızca yöneticinin
+            manuel kararıyla gerçekleşir.
+          </li>
+        </ul>
+      </section>
+
+      <section id="eksik-ve-tamamlanmamis-surecler">
+        <h2>5. Yetkili Makam Bildirimi ve Teknik Sınırlar</h2>
+        <p>
+          Doğrulanmış veya şüpheli çocuk güvenliği ihlallerine yönelik manuel yetkili makam
+          bildirim prosedürü ile uygulamanın mevcut altyapısında bulunmayan teknik
+          özellikler aşağıda açıkça belirtilmektedir:
+        </p>
+
+        <div class="callout">
+          <strong>Yetkili Makamlara Manuel Bildirim Prosedürü:</strong>
+          <ul style="margin-bottom: 0;">
+            <li>
+              <strong>Öncelikli İnceleme:</strong> Uygulama içi <em>Şikâyet Et</em> akışı
+              veya <code>fethiyeanonimsohbet@gmail.com</code> üzerinden iletilen çocuk
+              güvenliği şikâyetleri yönetici tarafından öncelikli olarak incelenir.
+            </li>
+            <li>
+              <strong>Hesap Yasaklama:</strong> İhlal tespit edilmesi hâlinde mevcut manuel
+              hesap yasaklama mekanizması kullanılarak ilgili hesap yönetim panelinden
+              yasaklanır (<code>isBanned</code> bayrağı etkinleştirilir).
+            </li>
+            <li>
+              <strong>İçeriklerin İndirilmemesi ve Paylaşılmaması:</strong> İnceleme
+              sürecinde şüpheli CSAM dosyaları indirilmez, kopyalanmaz veya üçüncü
+              kişilerle paylaşılmaz.
+            </li>
+            <li>
+              <strong>Resmî Kanallardan Manuel Bildirim:</strong> Gerekli bildirim,
+              Türkiye'deki ilgili yetkili makamlara resmî kanallar üzerinden yönetici
+              tarafından manuel olarak yapılır.
+            </li>
+          </ul>
+        </div>
+
+        <div class="callout-warn">
+          <strong>Mevcut Teknik Sınırlar (Bulunmayan Sistemler):</strong>
+          <ul>
+            <li>
+              <strong>Otomatik Bildirim Sistemi Bulunmuyor:</strong> Yetkili makamlara veya
+              uluslararası kuruluşlara otomatik bildirim gönderen bir uygulama ya da sunucu
+              entegrasyonu mevcut değildir; bildirimler yalnızca yukarıda açıklanan manuel
+              prosedürle yapılır.
+            </li>
+            <li>
+              <strong>Otomatik İçerik Tespiti Bulunmuyor:</strong> Sohbetlerde paylaşılan
+              fotoğraflar, tek seferlik fotoğraflar, ses kayıtları veya profil görselleri
+              üzerinde CSAM/uygunsuz içerik tespiti yapan otomatik tarama veya hash
+              eşleştirme sistemi mevcut değildir.
+            </li>
+            <li>
+              <strong>Delil Arşivleme (Legal Hold) Sistemi Bulunmuyor:</strong> Bir şikâyet
+              oluşturulduğunda veya hesap silindiğinde ilgili mesaj ve medya kayıtlarını
+              otomatik donduran ve arşivleyen bir delil arşivleme sistemi mevcut değildir.
+              Mevcut sistemde <em>"tek seferlik"</em> fotoğraflar alıcı tarafından açıldığı
+              anda sunucudan kalıcı olarak silinmektedir.
+            </li>
+            <li>
+              <strong>Gerçek Yaş Doğrulaması ve Geriye Dönük Kontrol Bulunmuyor:</strong>
+              Kayıt ve eksik profil tamamlama sırasında zorunlu
+              <code>"18 yaşında veya daha büyüğüm."</code> onayı alınmakta ve onay zamanı
+              <code>ageConfirmedAt</code> alanında saklanmaktadır. Ancak bu işlem
+              kullanıcının kendi yaş beyanıdır; kimlik belgesi veya gerçek yaş doğrulaması
+              değildir ve eski hesaplar için geriye dönük onay kontrolü henüz
+              uygulanmamıştır.
+            </li>
+          </ul>
+          <p style="margin: 10px 0 0;">
+            Özetle; çocuk güvenliği denetimi ve yetkili makamlara bildirim süreçleri otomatik
+            tarama veya otomatik arşivleme araçlarıyla değil, yönetici tarafından yapılan
+            öncelikli manuel inceleme, mevcut hesap yasaklama mekanizması ve Türkiye'deki
+            yetkili makamlara resmî kanallardan manuel bildirim yoluyla yürütülür.
+          </p>
+        </div>
+      </section>
+
+      <section id="politika-ve-mevzuat-uyumu">
+        <h2>6. Google Play Politikaları ve Yasal Uyum</h2>
+        <p>
+          Kullanıcı güvenliği ve çocukların korunması konusunda Google Play Çocuk Güvenliği
+          Standartları Politikası ile yürürlükteki yasalara tam uyum sağlanması hedeflenir ve
+          yukarıda belirtilen güvenlik ve bildirim süreçlerinin geliştirilmesi esas alınır.
+        </p>
+        <div class="callout">
+          Bu sayfa, uygulamanın <a class="ext" href="/privacy-policy.html">Gizlilik Politikası</a>
+          ve <a class="ext" href="/delete-account.html">Hesap ve Veri Silme</a> sayfalarıyla
+          birlikte yayımlanmaktadır.
+        </div>
+      </section>
+
+      <section id="iletisim-noktasi">
+        <h2>7. Çocuk Güvenliği İletişim Noktası</h2>
+        <p>
+          Google Play'in çocuk güvenliğiyle ilgili bildirimleri ve çocuk güvenliği
+          standartlarına ilişkin tüm ihbar ve iletişim talepleri için belirlenen resmî
+          iletişim adresi aşağıdadır:
+        </p>
+        <div class="contact-box">
+          <strong>Çocuk Güvenliği İletişim Noktası:</strong><br />
+          Uygulama: Fethiye Anonim Sohbet (<code>com.fethiye.anonimsohbet</code>)<br />
+          E-posta: <a class="ext" href="mailto:fethiyeanonimsohbet@gmail.com">fethiyeanonimsohbet@gmail.com</a><br />
+          Web Adresi: <a class="ext" href="https://fethiyeanonimsohbet.com">https://fethiyeanonimsohbet.com</a><br />
+          <a
+            class="btn-mail"
+            href="mailto:fethiyeanonimsohbet@gmail.com?subject=%C3%87ocuk%20G%C3%BCvenli%C4%9Fi%20Bildirimi%20-%20Fethiye%20Anonim%20Sohbet"
+          >
+            Çocuk Güvenliği İletişim E-postası Gönder
+          </a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer>
+    &copy; 2026 Fethiye Anonim Sohbet. Tüm hakları saklıdır.
+  </footer>
+</body>
+</html>

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fethiye Anonim Sohbet — Resmî Bilgilendirme Sayfası</title>
+  <meta
+    name="description"
+    content="Fethiye Anonim Sohbet uygulaması resmî bilgilendirme, gizlilik politikası, hesap silme, çocuk güvenliği standartları ve iletişim sayfası."
+  />
+  <meta name="robots" content="index, follow" />
+  <style>
+    :root {
+      --navy: #0b2545;
+      --ocean: #0b4f6c;
+      --teal: #0d9488;
+      --teal-soft: #ecfeff;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --bg: #f8fafc;
+      --card: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--slate-900);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #061c4e 0%, #0b4f6c 55%, #0d9488 100%);
+      color: #ffffff;
+      padding: 48px 20px 42px;
+    }
+
+    .hero-inner {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #a5f3fc;
+      margin-bottom: 10px;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(26px, 4vw, 35px);
+      line-height: 1.2;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 680px;
+      color: #e2e8f0;
+      font-size: 15.5px;
+    }
+
+    .meta-bar {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-size: 13px;
+      color: #cffafe;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: -18px auto 48px;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--slate-200);
+      border-radius: 18px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+      padding: 28px 22px;
+    }
+
+    @media (min-width: 640px) {
+      .card {
+        padding: 36px 40px;
+      }
+    }
+
+    section {
+      padding-top: 24px;
+      margin-top: 24px;
+      border-top: 1px solid var(--slate-100);
+    }
+
+    section:first-of-type {
+      border-top: none;
+      margin-top: 0;
+      padding-top: 0;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+
+    p {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: var(--slate-700);
+    }
+
+    strong {
+      color: var(--slate-900);
+    }
+
+    code {
+      background: var(--slate-100);
+      color: var(--navy);
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .links-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    @media (min-width: 640px) {
+      .links-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .link-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 20px;
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      text-decoration: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    }
+
+    .link-card:hover {
+      border-color: var(--teal);
+      box-shadow: 0 6px 18px rgba(13, 148, 136, 0.1);
+      transform: translateY(-1px);
+    }
+
+    .link-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+
+    .link-desc {
+      font-size: 13.5px;
+      color: var(--slate-600);
+      margin-bottom: 12px;
+      line-height: 1.55;
+    }
+
+    .link-path {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ocean);
+    }
+
+    .callout {
+      background: var(--teal-soft);
+      border: 1px solid #cffafe;
+      border-left: 4px solid var(--teal);
+      border-radius: 0 12px 12px 0;
+      padding: 15px 18px;
+      margin: 14px 0 0;
+      font-size: 14.5px;
+      color: var(--slate-700);
+    }
+
+    .contact-box {
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-top: 12px;
+    }
+
+    a.ext {
+      color: var(--ocean);
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    footer {
+      max-width: 860px;
+      margin: 22px auto 0;
+      padding: 0 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--slate-600);
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">Fethiye Anonim Sohbet • Resmî Web Alanı</span>
+      <h1>Fethiye Anonim Sohbet</h1>
+      <p>
+        Fethiye ve çevresindeki <strong>18 yaş ve üzeri</strong> yetişkin kullanıcılar için
+        geliştirilen birebir sohbet uygulamasının resmî bilgilendirme, politika ve
+        güvenlik belgeleri.
+      </p>
+      <div class="meta-bar">
+        <span><strong>Android Paket Adı:</strong> com.fethiye.anonimsohbet</span>
+        <span><strong>Alan Adı:</strong> fethiyeanonimsohbet.com</span>
+        <span><strong>İletişim:</strong> fethiyeanonimsohbet@gmail.com</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="card">
+      <section>
+        <h2>Uygulama Hakkında</h2>
+        <p>
+          <strong>Fethiye Anonim Sohbet</strong>, kullanıcıların dilediklerinde anonim takma
+          adlarla veya açık profilleriyle birebir mesajlaşabildiği, ses ve fotoğraf
+          paylaşabildiği yerel sohbet platformudur.
+        </p>
+        <div class="callout">
+          Uygulama yalnızca <strong>18 yaş ve üzerindeki yetişkinlere</strong> yöneliktir;
+          kayıt sırasında zorunlu yaş beyanı alınır ve topluluk güvenliği için şikâyet ile
+          engelleme araçları sunulur.
+        </div>
+      </section>
+
+      <section>
+        <h2>Resmî Politikalar ve Bilgilendirme Sayfaları</h2>
+        <p>
+          Gizlilik, hesap silme, çocuk güvenliği standartları ve reklam yetkilendirme
+          kayıtlarına aşağıdaki bağlantılardan doğrudan ulaşabilirsiniz:
+        </p>
+
+        <div class="links-grid">
+          <a class="link-card" href="/privacy-policy.html">
+            <div>
+              <div class="link-title">Gizlilik Politikası</div>
+              <div class="link-desc">
+                Kişisel verilerin işlenmesi, Firebase, FCM, Google AdMob ve KVKK aydınlatma metni.
+              </div>
+            </div>
+            <div class="link-path">/privacy-policy.html &rarr;</div>
+          </a>
+
+          <a class="link-card" href="/delete-account.html">
+            <div>
+              <div class="link-title">Hesap Silme</div>
+              <div class="link-desc">
+                Uygulama içi kalıcı hesap silme adımları, e-posta ile silme talebi ve veri kapsamı.
+              </div>
+            </div>
+            <div class="link-path">/delete-account.html &rarr;</div>
+          </a>
+
+          <a class="link-card" href="/child-safety-standards.html">
+            <div>
+              <div class="link-title">Çocuk Güvenliği Standartları</div>
+              <div class="link-desc">
+                CSAE/CSAM yasağı, şikâyet ve manuel yönetici inceleme süreci ile resmî iletişim noktası.
+              </div>
+            </div>
+            <div class="link-path">/child-safety-standards.html &rarr;</div>
+          </a>
+
+          <a class="link-card" href="/app-ads.txt">
+            <div>
+              <div class="link-title">Reklam Dosyası</div>
+              <div class="link-desc">
+                Google AdMob yetkili dijital satıcı (<code>app-ads.txt</code>) doğrulama kaydı.
+              </div>
+            </div>
+            <div class="link-path">/app-ads.txt &rarr;</div>
+          </a>
+        </div>
+      </section>
+
+      <section>
+        <h2>Destek ve İletişim</h2>
+        <p>
+          Hesap işlemleri, gizlilik talepleri veya güvenlik bildirimleri için bizimle
+          doğrudan iletişime geçebilirsiniz:
+        </p>
+        <div class="contact-box">
+          <strong>Destek ve Güvenlik İletişimi:</strong><br />
+          Uygulama: Fethiye Anonim Sohbet (<code>com.fethiye.anonimsohbet</code>)<br />
+          E-posta: <a class="ext" href="mailto:fethiyeanonimsohbet@gmail.com">fethiyeanonimsohbet@gmail.com</a><br />
+          Web Adresi: <a class="ext" href="https://fethiyeanonimsohbet.com">https://fethiyeanonimsohbet.com</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer>
+    &copy; 2026 Fethiye Anonim Sohbet. Tüm hakları saklıdır.
+  </footer>
+</body>
+</html>
