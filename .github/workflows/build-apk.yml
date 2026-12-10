@@ -4,6 +4,13 @@ name: Build Android APK and AAB
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-build
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,6 +24,12 @@ jobs:
       with:
         node-version: '22'
         cache: 'npm'
+
+    - name: Resolve Next Android Version
+      id: version
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: node scripts/resolve-android-version.mjs
 
     - name: Install dependencies
       run: npm install
@@ -82,7 +95,9 @@ jobs:
     - name: Build Android Debug APK
       run: |
         cd android
-        ./gradlew assembleDebug
+        ./gradlew assembleDebug \
+          -PandroidVersionCode="${{ steps.version.outputs.version_code }}" \
+          -PandroidVersionName="${{ steps.version.outputs.version_name }}"
 
     - name: Build Signed Android Release AAB
       env:
@@ -91,16 +106,33 @@ jobs:
         ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       run: |
         cd android
-        ./gradlew bundleRelease
+        ./gradlew bundleRelease \
+          -PandroidVersionCode="${{ steps.version.outputs.version_code }}" \
+          -PandroidVersionName="${{ steps.version.outputs.version_name }}"
+
+    - name: Prepare Versioned APK and AAB Files
+      run: |
+        mkdir -p release-artifacts
+        cp android/app/build/outputs/apk/debug/app-debug.apk "release-artifacts/${{ steps.version.outputs.apk_filename }}"
+        cp android/app/build/outputs/bundle/release/app-release.aab "release-artifacts/${{ steps.version.outputs.aab_filename }}"
+        ls -lh release-artifacts
+
+    - name: Persist Used Version Tag
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        ANDROID_TAG_NAME: ${{ steps.version.outputs.tag_name }}
+      run: node scripts/resolve-android-version.mjs --persist
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: app-debug-apk
-        path: android/app/build/outputs/apk/debug/app-debug.apk
+        name: FethiyeAnonimSohbet-v${{ steps.version.outputs.version_name }}-code${{ steps.version.outputs.version_code }}-apk
+        path: release-artifacts/${{ steps.version.outputs.apk_filename }}
+        if-no-files-found: error
 
     - name: Upload AAB Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: app-release-aab
-        path: android/app/build/outputs/bundle/release/app-release.aab
+        name: FethiyeAnonimSohbet-v${{ steps.version.outputs.version_name }}-code${{ steps.version.outputs.version_code }}-aab
+        path: release-artifacts/${{ steps.version.outputs.aab_filename }}
+        if-no-files-found: error

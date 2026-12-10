@@ -1,6 +1,32 @@
 
 apply plugin: 'com.android.application'
 
+def versionPropsFile = rootProject.file("version.properties")
+if (!versionPropsFile.exists()) {
+    throw new GradleException("android/version.properties dosyasi bulunamadi.")
+}
+def versionProps = new Properties()
+versionPropsFile.withInputStream { stream ->
+    versionProps.load(stream)
+}
+
+def baseMajor = versionProps.getProperty("VERSION_MAJOR").toInteger()
+def baseMinor = versionProps.getProperty("VERSION_MINOR").toInteger()
+def basePatch = versionProps.getProperty("VERSION_PATCH").toInteger()
+def baseVersionCode = versionProps.getProperty("VERSION_CODE").toInteger()
+
+def resolvedVersionCode = (
+    project.findProperty("androidVersionCode")
+        ?: System.getenv("ANDROID_VERSION_CODE")
+        ?: baseVersionCode
+).toString().toInteger()
+
+def resolvedVersionName = (
+    project.findProperty("androidVersionName")
+        ?: System.getenv("ANDROID_VERSION_NAME")
+        ?: "${baseMajor}.${baseMinor}.${basePatch}"
+).toString().trim()
+
 android {
     namespace = "com.fethiye.anonimsohbet"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -9,8 +35,8 @@ android {
         applicationId "com.fethiye.anonimsohbet"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 3
-        versionName "1.0.1"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         aaptOptions {
