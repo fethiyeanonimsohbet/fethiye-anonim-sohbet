@@ -17,9 +17,18 @@ import { useAuth } from '../context/AuthContext';
 import { UserProfile } from '../types';
 import { AvatarIcon } from '../components/AvatarIcon';
 import { ImageCropModal } from '../components/ImageCropModal';
+import {
+  deleteProfilePhotoByUrl,
+  getResolvedProfilePhoto,
+  isCustomPhotoUrlOrData,
+  mapProfilePhotoStorageError,
+  uploadProfilePhoto,
+  validateProfilePhotoFile,
+} from '../utils/profilePhotoStorage';
 
 export const ProfileView: React.FC = () => {
   const {
+    currentUser,
     profile,
     userStats,
     followingSet,
@@ -82,17 +91,9 @@ export const ProfileView: React.FC = () => {
 
     e.target.value = '';
 
-    // Max 5 MB
-    const MAX_SIZE = 5 * 1024 * 1024;
-    if (file.size > MAX_SIZE) {
-      setPhotoError('Fotoğraf boyutu en fazla 5 MB olabilir.');
-      return;
-    }
-
-    // JPG, JPEG, PNG, WebP
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
-    if (!allowedTypes.includes(file.type)) {
-      setPhotoError('Yalnızca JPG, JPEG, PNG ve WebP formatları desteklenmektedir.');
+    const validation = validateProfilePhotoFile(file);
+    if (!validation.valid) {
+      setPhotoError(validation.error || 'Seçilen dosya geçerli bir fotoğraf değil.');
       return;
     }
 
@@ -105,11 +106,13 @@ export const ProfileView: React.FC = () => {
     setPendingPhoto(croppedBase64);
     setIsMarkedForRemoval(false);
     setPhotoError(null);
+    setSaveError(null);
   };
 
   // Fotoğrafı kaldırma
   const handleRemovePhoto = () => {
     setPhotoError(null);
+    setSaveError(null);
     if (pendingPhoto) {
       setPendingPhoto(null);
     } else {
@@ -124,18 +127,40 @@ export const ProfileView: React.FC = () => {
     setSaveSuccess(false);
     setSaveError(null);
 
+    const uid = currentUser?.uid || profile?.uid;
+    const previousPhotoUrl = profile?.photoUrl;
+    const hadLegacyImageIcon = isCustomPhotoUrlOrData(profile?.avatarIcon);
+
     try {
       const updateData: Partial<UserProfile> = {
         bio: bio.trim(),
       };
 
+      let shouldDeleteOldStoragePhoto = false;
+
       if (isMarkedForRemoval) {
-        updateData.avatarIcon = 'Waves';
+        updateData.photoUrl = '';
+        if (hadLegacyImageIcon) {
+          updateData.avatarIcon = 'Waves';
+        }
+        shouldDeleteOldStoragePhoto = Boolean(previousPhotoUrl);
       } else if (pendingPhoto) {
-        updateData.avatarIcon = pendingPhoto;
+        if (!uid) {
+          throw new Error('Kullanıcı oturumu bulunamadı. Lütfen tekrar giriş yapın.');
+        }
+        const downloadUrl = await uploadProfilePhoto(uid, pendingPhoto);
+        updateData.photoUrl = downloadUrl;
+        if (hadLegacyImageIcon) {
+          updateData.avatarIcon = 'Waves';
+        }
+        shouldDeleteOldStoragePhoto = Boolean(previousPhotoUrl && previousPhotoUrl !== downloadUrl);
       }
 
       await updateUserProfile(updateData);
+
+      if (shouldDeleteOldStoragePhoto && previousPhotoUrl && uid) {
+        void deleteProfilePhotoByUrl(previousPhotoUrl, uid);
+      }
 
       setPendingPhoto(null);
       setIsMarkedForRemoval(false);
@@ -144,19 +169,22 @@ export const ProfileView: React.FC = () => {
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
     } catch (err) {
-      console.error('Save profile error:', err);
-      setSaveError('Profil güncellenirken bir hata oluştu. Lütfen tekrar deneyin.');
+      console.warn('Save profile failed:', err);
+      const friendly = mapProfilePhotoStorageError(err);
+      setSaveError(
+        friendly && friendly !== 'Profil fotoğrafı yüklenemedi. Lütfen tekrar deneyin.'
+          ? friendly
+          : pendingPhoto
+            ? friendly
+            : 'Profil güncellenirken bir hata oluştu. Lütfen tekrar deneyin.'
+      );
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Gösterilecek geçerli fotoğraf
-  const savedPhoto = (
-    profile?.avatarIcon?.startsWith('data:image/') ||
-    profile?.avatarIcon?.startsWith('http://') ||
-    profile?.avatarIcon?.startsWith('https://')
-  ) ? profile.avatarIcon : null;
+  // Gösterilecek geçerli fotoğraf (yeni photoUrl veya geriye dönük uyumlu avatarIcon)
+  const savedPhoto = getResolvedProfilePhoto(profile);
 
   const effectivePhoto = isMarkedForRemoval
     ? null
@@ -215,7 +243,15 @@ export const ProfileView: React.FC = () => {
             >
               <div className="w-24 h-24 rounded-full overflow-hidden border-[3px] border-cyan-100 dark:border-slate-700 shadow-[0_6px_22px_rgba(8,51,68,0.14)] bg-white dark:bg-slate-800 flex items-center justify-center transition-transform hover:scale-105">
                 <AvatarIcon
-                  iconName={isMarkedForRemoval ? 'Waves' : pendingPhoto || profile?.avatarIcon || 'Waves'}
+                  iconName={
+                    isMarkedForRemoval
+                      ? isCustomPhotoUrlOrData(profile?.avatarIcon)
+                        ? 'Waves'
+                        : profile?.avatarIcon || 'Waves'
+                      : pendingPhoto
+                        ? 'Waves'
+                        : profile?.avatarIcon || 'Waves'
+                  }
                   colorName={profile?.avatarColor || 'bg-teal-500'}
                   size="xl"
                   shape="circle"
@@ -240,7 +276,7 @@ export const ProfileView: React.FC = () => {
             )}
           </div>
 
-          {/* Fotoğraf Ekle Pill Butonu */}
+          {/* Fotoğraf Ekle / Değiştir Pill Butonu */}
           <div className="mt-3.5 relative flex flex-col items-center">
             <button
               type="button"
@@ -248,7 +284,7 @@ export const ProfileView: React.FC = () => {
               className="px-5 py-1.5 rounded-full bg-cyan-50/90 dark:bg-teal-500/15 hover:bg-cyan-100 dark:hover:bg-teal-500/25 text-[#0c2344] dark:text-teal-300 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer active:scale-95 border border-cyan-200 dark:border-teal-500/30 shadow-2xs"
             >
               <Camera className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <span>Fotoğraf Ekle</span>
+              <span>{hasActivePhoto ? 'Fotoğrafı Değiştir' : 'Fotoğraf Ekle'}</span>
             </button>
 
             {/* Seçim Menüsü: Galeriden Seç / Kamerayla Çek */}
@@ -321,7 +357,7 @@ export const ProfileView: React.FC = () => {
           <input
             ref={galleryInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/jpg"
+            accept="image/*"
             className="hidden"
             onChange={handleFileSelect}
           />

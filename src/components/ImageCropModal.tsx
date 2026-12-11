@@ -26,7 +26,11 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
   // Load image file to data URL
   useEffect(() => {
     setCropError(null);
+    setImageSrc(null);
     const reader = new FileReader();
+    reader.onerror = () => {
+      setCropError('Seçilen fotoğraf okunamadı. Lütfen başka bir görsel seçin.');
+    };
     reader.onload = (e) => {
       setImageSrc(e.target?.result as string);
     };
@@ -87,7 +91,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     setIsProcessing(true);
 
     try {
-      const targetSize = 320; // 320x320 high resolution avatar
+      const targetSize = 480; // 480x480 crisp avatar resolution for Storage upload
       const canvas = document.createElement('canvas');
       canvas.width = targetSize;
       canvas.height = targetSize;
@@ -174,6 +178,9 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                 src={imageSrc}
                 alt="Kırpılacak Görsel"
                 draggable={false}
+                onError={() =>
+                  setCropError('Bu görsel formatı cihazda açılamadı. Lütfen JPG, PNG veya WebP bir fotoğraf seçin.')
+                }
                 style={{
                   transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
                   transformOrigin: 'center center',
@@ -183,6 +190,8 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                 }}
                 className="transition-transform duration-75 pointer-events-none"
               />
+            ) : cropError ? (
+              <div className="text-xs text-rose-300 px-4 text-center">{cropError}</div>
             ) : (
               <div className="text-xs text-slate-400">Yükleniyor...</div>
             )}

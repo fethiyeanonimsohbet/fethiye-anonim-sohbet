@@ -3,6 +3,9 @@
     "database": "ai-studio-fethiyeanonimsoh-b699e453-71ab-4577-a5df-cfd40f014b89",
     "rules": "firestore.rules"
   },
+  "storage": {
+    "rules": "storage.rules"
+  },
   "functions": [
     {
       "source": "functions",

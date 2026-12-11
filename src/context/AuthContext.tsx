@@ -68,6 +68,14 @@ import {
   deleteAllUserFcmTokens,
   unregisterPushTokenOnLogout,
 } from '../utils/pushNotifications';
+import {
+  clearPostRegistrationPhotoPromptPending,
+  deleteUserProfilePhotosFolder,
+  hasPendingPostRegistrationPhotoPrompt,
+  hasUserCustomProfilePhoto,
+  isCustomPhotoUrlOrData,
+  markPostRegistrationPhotoPromptPending,
+} from '../utils/profilePhotoStorage';
 
 interface PendingDeletionInfo {
   reason?: string;
@@ -176,6 +184,8 @@ interface AuthContextType {
   } | null>;
   hasAcceptedTerms: boolean;
   acceptCurrentTerms: () => Promise<void>;
+  shouldShowPostRegistrationPhotoPrompt: boolean;
+  dismissPostRegistrationPhotoPrompt: () => void;
   refreshProfile: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -253,6 +263,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [readAnnouncementIds, setReadAnnouncementIds] = useState<string[]>([]);
   const [privateNotifications, setPrivateNotifications] = useState<NotificationItem[]>([]);
   const [isNotificationsLoading, setIsNotificationsLoading] = useState(false);
+  const [pendingPhotoPromptUid, setPendingPhotoPromptUid] = useState<string | null>(null);
   const isRegisteringRef = useRef(false);
 
   // Fetch or refresh profile
@@ -388,6 +399,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setPendingDeletionInfo(null);
         setHasLocalDeletionHint(false);
         writeLocalDeletionHint(user.uid, false);
+        if (hasPendingPostRegistrationPhotoPrompt(user.uid)) {
+          if (hasUserCustomProfilePhoto(uData)) {
+            clearPostRegistrationPhotoPromptPending(user.uid);
+            setPendingPhotoPromptUid(null);
+          } else {
+            setPendingPhotoPromptUid(user.uid);
+          }
+        } else {
+          setPendingPhotoPromptUid(null);
+        }
 
         // Update lastSeen if not in ghost mode
         if (!uData.isGhostMode) {
@@ -648,6 +669,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsDeletionPending(false);
         setHasLocalDeletionHint(false);
         setPendingDeletionInfo(null);
+        setPendingPhotoPromptUid(null);
       }
       setIsLoading(false);
     });
@@ -1025,6 +1047,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('user_stats write issue:', stErr);
       }
 
+      markPostRegistrationPhotoPromptPending(uid);
+      setPendingPhotoPromptUid(uid);
       setProfile(newProfile);
       setNeedsProfileSetup(false);
       setCurrentUser(cred.user);
@@ -1337,6 +1361,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       writeLocalDeletionHint(uid, false);
+      markPostRegistrationPhotoPromptPending(uid);
+      setPendingPhotoPromptUid(uid);
       setHasLocalDeletionHint(false);
       setIsDeletionPending(false);
       setPendingDeletionInfo(null);
@@ -1358,10 +1384,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!currentUser || !profile) return;
     try {
       const uRef = doc(db, 'users', currentUser.uid);
-      await updateDoc(uRef, {
-        ...data,
+      const firestorePayload: Record<string, unknown> = { ...data };
+      const isClearingPhotoUrl = 'photoUrl' in data && !data.photoUrl;
+      if (isClearingPhotoUrl) {
+        firestorePayload.photoUrl = deleteField();
+      }
+      await updateDoc(uRef, firestorePayload);
+      setProfile((prev) => {
+        if (!prev) return null;
+        const next: UserProfile = { ...prev, ...data };
+        if (isClearingPhotoUrl) {
+          delete next.photoUrl;
+        }
+        return next;
       });
-      setProfile((prev) => (prev ? { ...prev, ...data } : null));
+      if (isCustomPhotoUrlOrData(data.photoUrl)) {
+        clearPostRegistrationPhotoPromptPending(currentUser.uid);
+        setPendingPhotoPromptUid((prev) => (prev === currentUser.uid ? null : prev));
+      }
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `users/${currentUser.uid}`);
     }
@@ -2411,6 +2451,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem(`fethiye_hidden_${uid}`);
       localStorage.removeItem(`fethiye_last_reads_${uid}`);
       localStorage.removeItem(`${DELETION_PENDING_KEY_PREFIX}${uid}`);
+      clearPostRegistrationPhotoPromptPending(uid);
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
@@ -2722,8 +2763,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await commitDeletesInChunks(readsSnap.docs.map((r) => r.ref));
       }
 
-      // Kayıtlı FCM push bildirim tokenlarını temizle
+      // Kayıtlı FCM push bildirim tokenlarını ve Firebase Storage profil fotoğraflarını temizle
       await deleteAllUserFcmTokens(uid);
+      await deleteUserProfilePhotosFolder(uid);
 
       // Aşama 8: Rezerve edilmiş kullanıcı adını, genel/sohbet-bazlı anonim takma adları, user_private belgesini ve Firebase Authentication hesabını sil
       const usernamesSnap = await getDocs(
@@ -2947,6 +2989,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsDeletionPending(false);
     setHasLocalDeletionHint(false);
     setPendingDeletionInfo(null);
+    setPendingPhotoPromptUid(null);
   };
 
   const ensureAnonymousIdentity = useCallback(async () => {
@@ -3063,6 +3106,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ensureAnonymousIdentity,
         hasAcceptedTerms,
         acceptCurrentTerms,
+        shouldShowPostRegistrationPhotoPrompt: Boolean(
+          currentUser?.uid &&
+            pendingPhotoPromptUid === currentUser.uid &&
+            !hasUserCustomProfilePhoto(profile)
+        ),
+        dismissPostRegistrationPhotoPrompt: () => {
+          const uid = auth.currentUser?.uid || currentUser?.uid || pendingPhotoPromptUid;
+          if (uid) {
+            clearPostRegistrationPhotoPromptPending(uid);
+          }
+          setPendingPhotoPromptUid(null);
+        },
         refreshProfile: async () => {
           const active = auth.currentUser || currentUser;
           if (active) {

@@ -532,6 +532,25 @@ service cloud.firestore {
         && isValidTimestampString(data.createdAt);
     }
 
+    function isValidMessageReplyRef(reply) {
+      return reply is map
+        && reply.keys().hasAll(['messageId', 'senderId', 'type', 'previewText'])
+        && reply.keys().hasOnly(['messageId', 'senderId', 'type', 'previewText', 'photoMode'])
+        && reply.messageId is string
+        && isValidId(reply.messageId)
+        && reply.senderId is string
+        && isValidId(reply.senderId)
+        && reply.type is string
+        && reply.type in ['text', 'photo', 'audio', 'system']
+        && reply.previewText is string
+        && reply.previewText.size() > 0
+        && reply.previewText.size() <= 160
+        && (
+          !('photoMode' in reply)
+          || (reply.type == 'photo' && reply.photoMode is string && reply.photoMode in ['keep', 'once'])
+        );
+    }
+
     // /chats/{chatId}/messages/{messageId} oluşturma şeması (metin, ses, sohbette tutulan veya tek seferlik fotoğraf)
     function isValidChatMessageCreate(data, chatId, messageId) {
       return data.keys().hasAll(['chatId', 'senderId', 'type', 'content', 'createdAt', 'status'])
@@ -545,7 +564,8 @@ service cloud.firestore {
           'photoSource',
           'onceState',
           'createdAt',
-          'status'
+          'status',
+          'replyTo'
         ])
         && data.chatId is string
         && data.chatId == chatId
@@ -556,6 +576,7 @@ service cloud.firestore {
         && data.content is string
         && data.content.size() <= 800000
         && (!('audioDuration' in data) || (data.audioDuration is number && data.audioDuration >= 0 && data.audioDuration <= 600))
+        && (!('replyTo' in data) || isValidMessageReplyRef(data.replyTo))
         && isValidTimestampString(data.createdAt)
         && data.status is string
         && data.status == 'sent'
@@ -614,6 +635,38 @@ service cloud.firestore {
         && isChatParticipantsActiveAndUnblockedForCaller(chatData, callerUid);
     }
 
+    function isAllowedReactionEmoji(emoji) {
+      return emoji is string && emoji in [
+        '👍', '❤️', '😂', '😮', '😢', '🙏',
+        '🔥', '👏', '🎉', '😍', '🥰', '🤔',
+        '🥳', '🤯', '🤩', '💯', '👌', '🤝',
+        '😭', '😡', '💔', '✨', '🙈', '🫡'
+      ];
+    }
+
+    function isValidMessageReactionEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['emoji', 'updatedAt'])
+        && entry.keys().hasOnly(['emoji', 'updatedAt'])
+        && isAllowedReactionEmoji(entry.emoji)
+        && isValidTimestampString(entry.updatedAt);
+    }
+
+    function isPartnerReactionPreserved(existingData, incomingData, partnerUid) {
+      return (
+        ('reactions' in existingData)
+        && existingData.reactions is map
+        && (partnerUid in existingData.reactions)
+        && ('reactions' in incomingData)
+        && incomingData.reactions is map
+        && (partnerUid in incomingData.reactions)
+        && incomingData.reactions[partnerUid] == existingData.reactions[partnerUid]
+      ) || (
+        (!('reactions' in existingData) || !(existingData.reactions is map) || !(partnerUid in existingData.reactions))
+        && (!('reactions' in incomingData) || !(incomingData.reactions is map) || !(partnerUid in incomingData.reactions))
+      );
+    }
+
     // Mesaj güncelleme için sohbet + dal doğrulamasını tek chats get() okumasıyla yapar (max 9 okuma)
     function isValidMessageUpdateWithChat(chatData, existingData, incomingData, chatId, messageId, callerUid) {
       return callerUid in chatData.participantIds
@@ -621,22 +674,22 @@ service cloud.firestore {
         && (
           // Dal 1: Teslim edildi / okundu bilgisi güncellemesi (engelli sohbette veya şartlar kabul edilmeden yapılamaz)
           (
-            isChatParticipantsActiveAndUnblockedForCaller(chatData, callerUid)
-            && incomingData.diff(existingData).affectedKeys().hasOnly(['status', 'readAt'])
+            incomingData.diff(existingData).affectedKeys().hasOnly(['status', 'readAt'])
+            && isChatParticipantsActiveAndUnblockedForCaller(chatData, callerUid)
             && (!('status' in incomingData) || incomingData.status in ['delivered', 'read'])
             && (!('readAt' in incomingData) || isValidTimestampString(incomingData.readAt))
           )
           ||
           // Dal 2: Tek Seferlik Fotoğrafın alıcı tarafından atomik ve tek yönlü olarak 'viewed' yapılması
           (
-            areAllChatParticipantsActive(chatData)
+            incomingData.diff(existingData).affectedKeys().hasOnly(['onceState', 'openedAt', 'openedBy'])
+            && areAllChatParticipantsActive(chatData)
             && existingData.type == 'photo'
             && ('photoMode' in existingData)
             && existingData.photoMode == 'once'
             && ('onceState' in existingData)
             && existingData.onceState == 'unopened'
             && callerUid != existingData.senderId
-            && incomingData.diff(existingData).affectedKeys().hasOnly(['onceState', 'openedAt', 'openedBy'])
             && ('onceState' in incomingData)
             && incomingData.onceState == 'viewed'
             && ('openedAt' in incomingData)
@@ -649,14 +702,34 @@ service cloud.firestore {
           ||
           // Dal 3: Gönderenin kendi mesajını yalnızca kendisi için gizlemesi (Benden Sil - tek yönlü)
           (
-            areAllChatParticipantsActive(chatData)
+            incomingData.diff(existingData).affectedKeys().hasOnly(['hiddenForSender', 'hiddenForSenderAt'])
+            && areAllChatParticipantsActive(chatData)
             && callerUid == existingData.senderId
             && (!('hiddenForSender' in existingData) || existingData.hiddenForSender != true)
-            && incomingData.diff(existingData).affectedKeys().hasOnly(['hiddenForSender', 'hiddenForSenderAt'])
             && ('hiddenForSender' in incomingData)
             && incomingData.hiddenForSender == true
             && ('hiddenForSenderAt' in incomingData)
             && isValidTimestampString(incomingData.hiddenForSenderAt)
+          )
+          ||
+          // Dal 4: Katılımcının yalnızca kendi emoji tepkisini eklemesi, değiştirmesi veya kaldırması
+          (
+            incomingData.diff(existingData).affectedKeys().hasOnly(['reactions'])
+            && (!('hiddenForSender' in existingData) || existingData.hiddenForSender != true || callerUid != existingData.senderId)
+            && (
+              !('reactions' in incomingData)
+              || (
+                incomingData.reactions is map
+                && incomingData.reactions.size() <= 2
+                && chatData.participantIds.hasAll(incomingData.reactions.keys())
+                && (
+                  !(callerUid in incomingData.reactions)
+                  || isValidMessageReactionEntry(incomingData.reactions[callerUid])
+                )
+              )
+            )
+            && isChatParticipantsActiveAndUnblockedForCaller(chatData, callerUid)
+            && isPartnerReactionPreserved(existingData, incomingData, getOtherParticipantUid(chatData.participantIds, callerUid))
           )
         );
     }
@@ -732,11 +805,22 @@ service cloud.firestore {
           && !isAccountDeletionInProgress(request.auth.uid)
           && incoming().uid == existing().uid
           && incoming().username == existing().username
-          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'fethiyeDistrict', 'avatarColor', 'avatarIcon', 'bio', 'isGhostMode', 'lastSeen', 'followersCount', 'showInDiscover'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'fethiyeDistrict', 'avatarColor', 'avatarIcon', 'photoUrl', 'bio', 'isGhostMode', 'lastSeen', 'followersCount', 'showInDiscover'])
           // followersCount alanı güncelleniyorsa, YALNIZCA silinmesine (deleteField) izin verilir; yeni değer yazılamaz:
           && (
             !incoming().diff(existing()).affectedKeys().hasAny(['followersCount'])
             || !('followersCount' in incoming())
+          )
+          // photoUrl güncelleniyorsa yalnızca geçerli bir HTTPS adresi yazılabilir veya deleteField ile silinebilir:
+          && (
+            !incoming().diff(existing()).affectedKeys().hasAny(['photoUrl'])
+            || !('photoUrl' in incoming())
+            || (
+              incoming().photoUrl is string
+              && incoming().photoUrl.size() > 0
+              && incoming().photoUrl.size() <= 2048
+              && incoming().photoUrl.matches('^https://.*')
+            )
           )
           && (!('showInDiscover' in incoming()) || incoming().showInDiscover is bool)
         )

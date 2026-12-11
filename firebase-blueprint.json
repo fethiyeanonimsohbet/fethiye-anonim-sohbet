@@ -12,6 +12,7 @@
         "fethiyeDistrict": { "type": "string", "maxLength": 50 },
         "avatarColor": { "type": "string", "maxLength": 20 },
         "avatarIcon": { "type": "string", "maxLength": 30 },
+        "photoUrl": { "type": "string", "maxLength": 2048 },
         "bio": { "type": "string", "maxLength": 200 },
         "isGhostMode": { "type": "boolean" },
         "isBanned": { "type": "boolean" },
@@ -135,7 +136,15 @@
         "status": { "type": "string", "enum": ["sent", "delivered", "read"] },
         "readAt": { "type": "string", "format": "date-time" },
         "hiddenForSender": { "type": "boolean" },
-        "hiddenForSenderAt": { "type": "string", "format": "date-time" }
+        "hiddenForSenderAt": { "type": "string", "format": "date-time" },
+        "reactions": {
+          "type": "object",
+          "description": "Per-participant active emoji reaction map keyed by user UID"
+        },
+        "replyTo": {
+          "type": "object",
+          "description": "Reference to the original replied message (messageId, senderId, type, previewText, optional photoMode)"
+        }
       },
       "required": ["id", "chatId", "senderId", "type", "content", "createdAt"]
     },

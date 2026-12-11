@@ -27,6 +27,7 @@ import { AdminView } from './views/AdminView';
 import { VerifyEmailView } from './views/VerifyEmailView';
 import { BanAppealSection } from './components/BanAppealSection';
 import { TermsAcceptanceGate } from './components/TermsConsent';
+import { PostRegistrationPhotoPrompt } from './components/PostRegistrationPhotoPrompt';
 import { ShieldAlert, PauseCircle, Loader2, LogOut, AlertCircle, Trash2, Lock, Eye, EyeOff } from 'lucide-react';
 import { Chat, UserProfile } from './types';
 import {
@@ -71,6 +72,9 @@ function MainApp() {
     isPrivateDataLoaded,
     hasAcceptedTerms,
     acceptCurrentTerms,
+    shouldShowPostRegistrationPhotoPrompt,
+    dismissPostRegistrationPhotoPrompt,
+    updateUserProfile,
     refreshProfile,
     logout,
   } = useAuth();
@@ -708,6 +712,21 @@ function MainApp() {
         }
         onAccept={acceptCurrentTerms}
         onLogout={logout}
+      />
+    );
+  }
+
+  // Kayıt sonrası profil fotoğrafı ekleme hatırlatması ("Şimdi Ekle" / "Daha Sonra")
+  if (shouldShowPostRegistrationPhotoPrompt && currentUser && profile) {
+    return (
+      <PostRegistrationPhotoPrompt
+        uid={currentUser.uid}
+        username={getDisplayUsername(currentUser.uid, profile.username, '')}
+        onPhotoSaved={async (downloadUrl) => {
+          await updateUserProfile({ photoUrl: downloadUrl });
+          dismissPostRegistrationPhotoPrompt();
+        }}
+        onSkip={dismissPostRegistrationPhotoPrompt}
       />
     );
   }

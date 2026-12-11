@@ -24,6 +24,7 @@ import {
   Clock,
   XCircle,
   ShieldCheck,
+  Reply,
 } from 'lucide-react';
 import {
   collection,
@@ -36,6 +37,7 @@ import {
   getDocs,
   updateDoc,
   deleteDoc,
+  deleteField,
   arrayUnion,
   runTransaction,
 } from 'firebase/firestore';
@@ -47,6 +49,7 @@ import {
   CURRENT_TERMS_VERSION,
   ISO_TIMESTAMP_REGEX,
   Message,
+  MessageReactionEmoji,
   UserPrivate,
   UserProfile,
   PhotoViewMode,
@@ -58,6 +61,26 @@ import {
 import { AvatarIcon } from '../components/AvatarIcon';
 import { AudioRecorder } from '../components/AudioRecorder';
 import { AudioPlayer } from '../components/AudioPlayer';
+import {
+  MessageReactionChips,
+  MessageReactionDetailsModal,
+  MessageReactionPickerModal,
+  ReactionAnchorRect,
+} from '../components/MessageReactions';
+import {
+  applyReactionToggle,
+  buildReactorList,
+  parseMessageReactions,
+} from '../utils/messageReactions';
+import {
+  buildMessageReplyRef,
+  computeSwipeReplyOffset,
+  getReplyPreviewText,
+  parseMessageReplyRef,
+  resolveReplySenderLabel,
+  SWIPE_REPLY_LOCK_DISTANCE_PX,
+  SWIPE_REPLY_TRIGGER_THRESHOLD_PX,
+} from '../utils/messageReplies';
 import { PhotoViewerModal } from '../components/PhotoViewerModal';
 import { ReportModal } from '../components/ReportModal';
 import { PublicProfileModal } from '../components/PublicProfileModal';
@@ -283,6 +306,19 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
   const [confirmDeleteEveryoneTarget, setConfirmDeleteEveryoneTarget] = useState<Message | null>(null);
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
   const [messageDeleteError, setMessageDeleteError] = useState<string | null>(null);
+  const [reactionPickerState, setReactionPickerState] = useState<{
+    messageId: string;
+    anchorRect: ReactionAnchorRect;
+    isMe: boolean;
+  } | null>(null);
+  const [reactionDetailsTarget, setReactionDetailsTarget] = useState<{
+    messageId: string;
+    emoji: MessageReactionEmoji;
+  } | null>(null);
+  const [updatingReactionMessageId, setUpdatingReactionMessageId] = useState<string | null>(null);
+  const [replyTargetMessage, setReplyTargetMessage] = useState<Message | null>(null);
+  const [highlightedReplyMessageId, setHighlightedReplyMessageId] = useState<string | null>(null);
+  const [replyJumpNotice, setReplyJumpNotice] = useState<string | null>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [showPartnerProfile, setShowPartnerProfile] = useState(false);
@@ -306,6 +342,7 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const textInputRef = useRef<HTMLInputElement | null>(null);
   const isFirstLoadRef = useRef(true);
   const playedMessageIdsRef = useRef<Set<string>>(new Set());
   const showReadReceiptsRef = useRef<boolean>(showReadReceipts);
@@ -315,11 +352,42 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
   const latestChatRef = useRef<Chat | null>(null);
   const latestPartnerDocRef = useRef<UserProfile | null>(null);
   const isMountedRef = useRef<boolean>(true);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef<boolean>(false);
+  const inFlightMessageIdsRef = useRef<Set<string>>(new Set());
+  const messageRowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const swipeBubbleRowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const swipeIconRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const swipeGestureRef = useRef<{
+    message: Message;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    engaged: boolean;
+    currentOffset: number;
+    bubbleEl: HTMLElement | null;
+  } | null>(null);
+  const swipeTriggeredRef = useRef<boolean>(false);
+  const highlightTimeoutRef = useRef<number | null>(null);
+  const replyJumpNoticeTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
+      if (highlightTimeoutRef.current !== null) {
+        window.clearTimeout(highlightTimeoutRef.current);
+        highlightTimeoutRef.current = null;
+      }
+      if (replyJumpNoticeTimeoutRef.current !== null) {
+        window.clearTimeout(replyJumpNoticeTimeoutRef.current);
+        replyJumpNoticeTimeoutRef.current = null;
+      }
     };
   }, []);
 
@@ -362,6 +430,15 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
     setConfirmDeleteEveryoneTarget(null);
     setDeletingMessageId(null);
     setMessageDeleteError(null);
+    setReactionPickerState(null);
+    setReactionDetailsTarget(null);
+    setUpdatingReactionMessageId(null);
+    setReplyTargetMessage(null);
+    setHighlightedReplyMessageId(null);
+    setReplyJumpNotice(null);
+    swipeGestureRef.current = null;
+    swipeTriggeredRef.current = false;
+    inFlightMessageIdsRef.current.clear();
     setSendError(null);
     setShowDeleteConfirm(false);
     setDeleteChatError(null);
@@ -389,6 +466,16 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
   const visibleMessages = messages.filter(
     (m) => !(m.hiddenForSender === true && m.senderId === currentUser?.uid)
   );
+
+  // Yanıtlanan mesaj sohbetten kaldırıldıysa açık yanıt kartını kapat
+  useEffect(() => {
+    if (
+      replyTargetMessage &&
+      !visibleMessages.some((m) => m.id === replyTargetMessage.id)
+    ) {
+      setReplyTargetMessage(null);
+    }
+  }, [replyTargetMessage, visibleMessages]);
 
   // Açık tam ekran fotoğraf görüntüleyicide gösterilen mesaj silinirse/gizlenirse modalı otomatik kapat
   useEffect(() => {
@@ -535,6 +622,8 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
           readAt: rawReadAt,
           hiddenForSender: data.hiddenForSender === true,
           hiddenForSenderAt: (data.hiddenForSenderAt as string) || undefined,
+          reactions: parseMessageReactions(data.reactions),
+          replyTo: parseMessageReplyRef(data.replyTo),
         } as Message);
       });
 
@@ -745,6 +834,8 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
       setSelectedPhotoMode(null);
       setIsRecordingAudio(false);
       setShowRevealOwnConfirmModal(false);
+      setReactionPickerState(null);
+      setReplyTargetMessage(null);
     }
   }, [isInputDisabled]);
 
@@ -832,6 +923,11 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
     const isOncePhoto = type === 'photo' && photoOptions?.mode === 'once';
     const isKeepPhoto = type === 'photo' && photoOptions?.mode !== 'once';
 
+    const activeReplySource = replyTargetMessage;
+    const activeReplyRef = activeReplySource
+      ? buildMessageReplyRef(activeReplySource)
+      : undefined;
+
     // 1. ANINDA GÖRÜNTÜLE: İstemci tarafında gecikmesiz anlık ekleme (Optimistic update)
     const optimisticMsg: Message = {
       id: messageId,
@@ -847,6 +943,7 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
             ...(isOncePhoto ? { onceState: 'unopened' as OncePhotoState } : {}),
           }
         : {}),
+      ...(activeReplyRef ? { replyTo: activeReplyRef } : {}),
       createdAt: nowIso,
       status: 'sent',
     };
@@ -855,8 +952,10 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
       if (prev.some((m) => m.id === messageId)) return prev;
       return [...prev, optimisticMsg];
     });
+    inFlightMessageIdsRef.current.add(messageId);
     playedMessageIdsRef.current.add(messageId);
     setInputText('');
+    setReplyTargetMessage(null);
     setSendError(null);
     setPhotoLockWarning(null);
 
@@ -885,6 +984,10 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
         createdAt: nowIso,
         status: 'sent',
       };
+
+      if (activeReplyRef) {
+        messagePayload.replyTo = activeReplyRef;
+      }
 
       if (type !== 'photo') {
         messagePayload.audioDuration = Number(audioDuration || 0);
@@ -1055,6 +1158,8 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
           ? 'Mesaj gönderilemedi. Karşı taraf sizi engellemiş olabilir veya bu sohbete izin verilmiyor.'
           : errMessage || 'Mesaj iletilemedi. Lütfen bağlantınızı kontrol edin.'
       );
+    } finally {
+      inFlightMessageIdsRef.current.delete(messageId);
     }
   };
 
@@ -2315,6 +2420,367 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
     }
   };
 
+  const canReactToMessages = Boolean(
+    currentUser?.uid &&
+      chatId &&
+      !isPendingChat &&
+      !isInputDisabled &&
+      !isPartnerDeleted
+  );
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressStartPosRef.current = null;
+  };
+
+  const openReactionPickerForMessage = (
+    msg: Message,
+    bubbleEl: HTMLElement | null
+  ) => {
+    if (!canReactToMessages) return;
+    const rawRect = bubbleEl?.getBoundingClientRect();
+    const anchorRect: ReactionAnchorRect = rawRect
+      ? {
+          top: rawRect.top,
+          bottom: rawRect.bottom,
+          left: rawRect.left,
+          right: rawRect.right,
+          width: rawRect.width,
+          height: rawRect.height,
+        }
+      : {
+          top: window.innerHeight / 2,
+          bottom: window.innerHeight / 2 + 40,
+          left: 24,
+          right: window.innerWidth - 24,
+          width: window.innerWidth - 48,
+          height: 40,
+        };
+    setReactionDetailsTarget(null);
+    setReactionPickerState({
+      messageId: msg.id,
+      anchorRect,
+      isMe: msg.senderId === currentUser?.uid,
+    });
+  };
+
+  const canSwipeToReply = Boolean(
+    currentUser?.uid &&
+      chatId &&
+      !isPendingChat &&
+      !isInputDisabled &&
+      !isPartnerDeleted
+  );
+
+  const resetSwipeVisuals = (messageId: string) => {
+    const rowEl = swipeBubbleRowRefs.current.get(messageId);
+    if (rowEl) {
+      rowEl.style.transition = '';
+      rowEl.style.transform = '';
+    }
+    const iconEl = swipeIconRefs.current.get(messageId);
+    if (iconEl) {
+      iconEl.style.transition = '';
+      iconEl.style.opacity = '0';
+      iconEl.style.transform = '';
+    }
+  };
+
+  const clearActiveSwipeGesture = (shouldEvaluateTrigger: boolean) => {
+    const gesture = swipeGestureRef.current;
+    if (!gesture) return;
+    swipeGestureRef.current = null;
+
+    if (gesture.engaged) {
+      if (gesture.bubbleEl) {
+        try {
+          if (gesture.bubbleEl.hasPointerCapture(gesture.pointerId)) {
+            gesture.bubbleEl.releasePointerCapture(gesture.pointerId);
+          }
+        } catch {
+          // Pointer capture serbest bırakılamazsa sessizce geç
+        }
+      }
+      resetSwipeVisuals(gesture.message.id);
+
+      if (
+        shouldEvaluateTrigger &&
+        gesture.currentOffset >= SWIPE_REPLY_TRIGGER_THRESHOLD_PX &&
+        canSwipeToReply
+      ) {
+        setReactionPickerState(null);
+        setReplyTargetMessage(gesture.message);
+        window.setTimeout(() => {
+          textInputRef.current?.focus();
+        }, 40);
+      }
+
+      window.setTimeout(() => {
+        swipeTriggeredRef.current = false;
+      }, 120);
+    }
+  };
+
+  const handleJumpToRepliedMessage = (targetMessageId: string) => {
+    if (!targetMessageId) return;
+    const existsInVisible = visibleMessages.some((m) => m.id === targetMessageId);
+    const targetRow = messageRowRefs.current.get(targetMessageId);
+
+    if (!existsInVisible || !targetRow) {
+      setReplyJumpNotice('Yanıtlanan orijinal mesaj artık sohbet geçmişinde yer almıyor.');
+      if (replyJumpNoticeTimeoutRef.current !== null) {
+        window.clearTimeout(replyJumpNoticeTimeoutRef.current);
+      }
+      replyJumpNoticeTimeoutRef.current = window.setTimeout(() => {
+        setReplyJumpNotice(null);
+        replyJumpNoticeTimeoutRef.current = null;
+      }, 2600);
+      return;
+    }
+
+    targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedReplyMessageId(targetMessageId);
+    if (highlightTimeoutRef.current !== null) {
+      window.clearTimeout(highlightTimeoutRef.current);
+    }
+    highlightTimeoutRef.current = window.setTimeout(() => {
+      setHighlightedReplyMessageId((prev) => (prev === targetMessageId ? null : prev));
+      highlightTimeoutRef.current = null;
+    }, 1600);
+  };
+
+  const handleBubblePointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    msg: Message
+  ) => {
+    if (!canReactToMessages && !canSwipeToReply) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl && targetEl.closest('input[type="range"]')) {
+      return;
+    }
+
+    const bubbleEl = e.currentTarget;
+
+    if (canSwipeToReply) {
+      swipeTriggeredRef.current = false;
+      swipeGestureRef.current = {
+        message: msg,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        engaged: false,
+        currentOffset: 0,
+        bubbleEl,
+      };
+    }
+
+    if (!canReactToMessages) return;
+
+    clearLongPressTimer();
+    longPressTriggeredRef.current = false;
+    longPressStartPosRef.current = { x: e.clientX, y: e.clientY };
+
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      longPressTimerRef.current = null;
+      longPressStartPosRef.current = null;
+      clearActiveSwipeGesture(false);
+      openReactionPickerForMessage(msg, bubbleEl);
+    }, 420);
+  };
+
+  const handleBubblePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (longPressTimerRef.current !== null && longPressStartPosRef.current) {
+      const ldx = e.clientX - longPressStartPosRef.current.x;
+      const ldy = e.clientY - longPressStartPosRef.current.y;
+      if (Math.hypot(ldx, ldy) > 10) {
+        clearLongPressTimer();
+      }
+    }
+
+    const gesture = swipeGestureRef.current;
+    if (!gesture || gesture.pointerId !== e.pointerId || !canSwipeToReply) return;
+    if (longPressTriggeredRef.current) {
+      clearActiveSwipeGesture(false);
+      return;
+    }
+
+    const dx = e.clientX - gesture.startX;
+    const dy = e.clientY - gesture.startY;
+
+    if (!gesture.engaged) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+        swipeGestureRef.current = null;
+        return;
+      }
+      if (dx >= SWIPE_REPLY_LOCK_DISTANCE_PX && dx > Math.abs(dy) * 1.25) {
+        gesture.engaged = true;
+        swipeTriggeredRef.current = true;
+        clearLongPressTimer();
+        if (window.getSelection()?.toString()) {
+          window.getSelection()?.removeAllRanges();
+        }
+        if (gesture.bubbleEl) {
+          try {
+            gesture.bubbleEl.setPointerCapture(e.pointerId);
+          } catch {
+            // Pointer capture desteklenmiyorsa devam et
+          }
+        }
+        const rowEl = swipeBubbleRowRefs.current.get(gesture.message.id);
+        if (rowEl) {
+          rowEl.style.transition = 'none';
+        }
+        const iconEl = swipeIconRefs.current.get(gesture.message.id);
+        if (iconEl) {
+          iconEl.style.transition = 'none';
+        }
+      } else {
+        return;
+      }
+    }
+
+    const offset = computeSwipeReplyOffset(dx);
+    gesture.currentOffset = offset;
+
+    const rowEl = swipeBubbleRowRefs.current.get(gesture.message.id);
+    if (rowEl) {
+      rowEl.style.transform = `translateX(${offset}px)`;
+    }
+
+    const iconEl = swipeIconRefs.current.get(gesture.message.id);
+    if (iconEl) {
+      const progress = Math.min(1, offset / SWIPE_REPLY_TRIGGER_THRESHOLD_PX);
+      iconEl.style.opacity = String(progress);
+      iconEl.style.transform = `scale(${0.65 + progress * 0.35})`;
+    }
+  };
+
+  const handleBubblePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    clearLongPressTimer();
+    if (longPressTriggeredRef.current) {
+      window.setTimeout(() => {
+        longPressTriggeredRef.current = false;
+      }, 120);
+    }
+    if (swipeGestureRef.current?.pointerId === e.pointerId) {
+      clearActiveSwipeGesture(true);
+    }
+  };
+
+  const handleBubblePointerEnd = (e?: React.PointerEvent<HTMLDivElement>) => {
+    clearLongPressTimer();
+    if (longPressTriggeredRef.current) {
+      window.setTimeout(() => {
+        longPressTriggeredRef.current = false;
+      }, 120);
+    }
+    if (
+      swipeGestureRef.current &&
+      (!e || swipeGestureRef.current.pointerId === e.pointerId)
+    ) {
+      if (e?.type === 'pointerleave' && swipeGestureRef.current.engaged) {
+        return;
+      }
+      clearActiveSwipeGesture(false);
+    }
+  };
+
+  const handleBubbleContextMenu = (
+    e: React.MouseEvent<HTMLDivElement>,
+    msg: Message
+  ) => {
+    if (!canReactToMessages) return;
+    e.preventDefault();
+    const bubbleEl = e.currentTarget;
+    clearLongPressTimer();
+    clearActiveSwipeGesture(false);
+    openReactionPickerForMessage(msg, bubbleEl);
+  };
+
+  const handleToggleMessageReaction = async (
+    msg: Message,
+    emoji: MessageReactionEmoji
+  ) => {
+    const uid = currentUser?.uid;
+    if (!uid || !chatId || isPendingChat || isInputDisabled || isPartnerDeleted) return;
+    if (updatingReactionMessageId === msg.id) return;
+
+    setReactionPickerState(null);
+
+    if (inFlightMessageIdsRef.current.has(msg.id)) {
+      setSendError('Mesaj henüz sunucuya iletiliyor, lütfen bir saniye sonra tekrar deneyin.');
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const prevReactions = msg.reactions;
+    const { nextReactions, action } = applyReactionToggle(
+      prevReactions,
+      uid,
+      emoji,
+      nowIso
+    );
+
+    if (
+      action === 'removed' &&
+      reactionDetailsTarget?.messageId === msg.id
+    ) {
+      setReactionDetailsTarget(null);
+    }
+
+    setUpdatingReactionMessageId(msg.id);
+    setSendError(null);
+    setMessages((prev) =>
+      prev.map((m) => (m.id === msg.id ? { ...m, reactions: nextReactions } : m))
+    );
+
+    const msgPath = `chats/${chatId}/messages/${msg.id}`;
+    try {
+      const msgRef = doc(db, 'chats', chatId, 'messages', msg.id);
+      await updateDoc(msgRef, {
+        [`reactions.${uid}`]:
+          action === 'removed'
+            ? deleteField()
+            : { emoji, updatedAt: nowIso },
+      });
+    } catch (err: unknown) {
+      console.error('Mesaj tepkisi güncellenemedi:', err);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msg.id ? { ...m, reactions: prevReactions } : m))
+      );
+      const errCode = (err as { code?: string })?.code || '';
+      const errMessage = (err as Error)?.message || '';
+      const isPermissionErr =
+        errCode === 'permission-denied' ||
+        errMessage.toLowerCase().includes('permission');
+
+      if (isPermissionErr) {
+        try {
+          handleFirestoreError(err, OperationType.UPDATE, msgPath);
+        } catch {
+          // Yapısal Firestore hata bilgisi loglandı
+        }
+        setSendError(
+          'Tepki izni reddedildi: Firestore güvenlik kuralları canlı veritabanında güncel olmayabilir.'
+        );
+      } else if (errCode === 'not-found') {
+        setSendError('Mesaj henüz sunucuya ulaşmadı, lütfen tekrar deneyin.');
+      } else {
+        setSendError('Tepki güncellenemedi. Lütfen bağlantınızı kontrol edip tekrar deneyin.');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setUpdatingReactionMessageId((prev) => (prev === msg.id ? null : prev));
+      }
+    }
+  };
+
   // Gönderdiğim mesajın alıcı tarafından gerçekten okunup okunmadığını doğrula
   // Yalnızca kullanıcının kendi ayarı açıkken ve karşı taraf okundu bilgisi göndermişse (readAt / status: 'read') true döner
   const isMessageRead = (msg: Message): boolean => {
@@ -2775,7 +3241,16 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
       )}
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-3 space-y-3 relative z-10">
+      <div
+        onScroll={() => {
+          clearLongPressTimer();
+          clearActiveSwipeGesture(false);
+          if (reactionPickerState) {
+            setReactionPickerState(null);
+          }
+        }}
+        className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-3 space-y-3 relative z-10"
+      >
         {/* Intro security badge */}
         {isAdminInitiatedChat ? (
           <div className="mx-auto max-w-[330px] text-center py-2.5 px-4 bg-amber-50/95 dark:bg-slate-900/90 backdrop-blur-md rounded-[22px] border border-amber-300/80 dark:border-amber-500/35 shadow-sm text-[#061c4e] dark:text-amber-200 mb-2">
@@ -2812,74 +3287,176 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
         {visibleMessages.map((msg, index) => {
             const isMe = msg.senderId === currentUser?.uid;
             const canManageOwnMessage = isMe && !isChatClosed;
+            const isReplyHighlighted = highlightedReplyMessageId === msg.id;
+            const replySenderLabel = msg.replyTo
+              ? resolveReplySenderLabel({
+                  senderId: msg.replyTo.senderId,
+                  currentUid: currentUser?.uid,
+                  partnerId,
+                  partnerHeaderAtName,
+                  partnerUsername: partner?.username,
+                  isPartnerAnonymous,
+                  partnerAnonAlias,
+                  isPartnerDeleted,
+                  isPartnerAdmin,
+                })
+              : '';
 
             return (
               <div
                 key={msg.id}
-                className={`w-full flex flex-col ${isMe ? 'items-end' : 'items-start'} animate-in fade-in duration-150`}
+                ref={(el) => {
+                  if (el) {
+                    messageRowRefs.current.set(msg.id, el);
+                  } else {
+                    messageRowRefs.current.delete(msg.id);
+                  }
+                }}
+                className={`w-full flex flex-col ${isMe ? 'items-end' : 'items-start'} animate-in fade-in duration-150 relative`}
               >
-                <div className={`w-full flex items-center gap-2 ${isMe ? 'justify-end' : 'justify-start'}`}>
-                  {!isMe && (
-                    <div className="flex-shrink-0 self-center">
-                      <AvatarIcon
-                        iconName={
-                          isPartnerAnonymous
-                            ? partnerAnonIdentity?.avatarIcon || chat?.starterAnonAvatarIcon || 'Ghost'
-                            : partner?.avatarIcon || 'User'
-                        }
-                        photoUrl={isPartnerAnonymous ? undefined : partner?.photoUrl}
-                        colorName={
-                          isPartnerAnonymous
-                            ? partnerAnonIdentity?.avatarColor || chat?.starterAnonAvatarColor || 'Turkuaz Ölüdeniz'
-                            : partner?.avatarColor
-                        }
-                        size="sm"
-                        shape="circle"
-                        disableEnlarge
-                        isAdminBadge={isAdminInitiatedChat}
-                        className={
-                          isAdminInitiatedChat
-                            ? '[&>div]:w-8 [&>div]:h-8'
-                            : '[&>div]:w-8 [&>div]:h-8 [&>div]:border-2 [&>div]:border-white shadow-sm'
-                        }
-                      />
-                    </div>
-                  )}
+                <div className="w-full relative flex items-center">
+                  {/* Sağa kaydırırken solda beliren yanıtlama göstergesi */}
+                  <div
+                    ref={(el) => {
+                      if (el) {
+                        swipeIconRefs.current.set(msg.id, el);
+                      } else {
+                        swipeIconRefs.current.delete(msg.id);
+                      }
+                    }}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-800/95 text-teal-600 dark:text-teal-300 shadow-md border border-white/90 dark:border-slate-700 flex items-center justify-center opacity-0 transition-all duration-150 z-0"
+                  >
+                    <Reply className="w-4 h-4" />
+                  </div>
 
-                  {canManageOwnMessage && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
+                  <div
+                    ref={(el) => {
+                      if (el) {
+                        swipeBubbleRowRefs.current.set(msg.id, el);
+                      } else {
+                        swipeBubbleRowRefs.current.delete(msg.id);
+                      }
+                    }}
+                    className={`w-full flex items-center gap-2 transition-transform duration-200 ease-out relative z-10 ${
+                      isMe ? 'justify-end' : 'justify-start'
+                    }`}
+                  >
+                    {!isMe && (
+                      <div className="flex-shrink-0 self-center">
+                        <AvatarIcon
+                          iconName={
+                            isPartnerAnonymous
+                              ? partnerAnonIdentity?.avatarIcon || chat?.starterAnonAvatarIcon || 'Ghost'
+                              : partner?.avatarIcon || 'User'
+                          }
+                          photoUrl={isPartnerAnonymous ? undefined : partner?.photoUrl}
+                          colorName={
+                            isPartnerAnonymous
+                              ? partnerAnonIdentity?.avatarColor || chat?.starterAnonAvatarColor || 'Turkuaz Ölüdeniz'
+                              : partner?.avatarColor
+                          }
+                          size="sm"
+                          shape="circle"
+                          disableEnlarge
+                          isAdminBadge={isAdminInitiatedChat}
+                          className={
+                            isAdminInitiatedChat
+                              ? '[&>div]:w-8 [&>div]:h-8'
+                              : '[&>div]:w-8 [&>div]:h-8 [&>div]:border-2 [&>div]:border-white shadow-sm'
+                          }
+                        />
+                      </div>
+                    )}
+
+                    {canManageOwnMessage && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMessageDeleteError(null);
+                          setMessageMenuTarget(msg);
+                        }}
+                        className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-white/95 dark:bg-slate-800/95 text-[#0b2545] dark:text-slate-200 border border-white/90 dark:border-slate-700 shadow-sm hover:bg-white dark:hover:bg-slate-700 active:scale-95 transition-all cursor-pointer"
+                        title="Mesaj seçenekleri"
+                        aria-label="Mesaj seçenekleri"
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </button>
+                    )}
+
+                    <div
+                      onPointerDown={(e) => handleBubblePointerDown(e, msg)}
+                      onPointerMove={handleBubblePointerMove}
+                      onPointerUp={handleBubblePointerUp}
+                      onPointerCancel={handleBubblePointerEnd}
+                      onPointerLeave={handleBubblePointerEnd}
+                      onContextMenu={(e) => handleBubbleContextMenu(e, msg)}
+                      onClickCapture={(e) => {
+                        if (longPressTriggeredRef.current || swipeTriggeredRef.current) {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          longPressTriggeredRef.current = false;
+                          swipeTriggeredRef.current = false;
+                        }
+                      }}
+                      onClick={() => {
+                        if (longPressTriggeredRef.current || swipeTriggeredRef.current) {
+                          longPressTriggeredRef.current = false;
+                          swipeTriggeredRef.current = false;
+                          return;
+                        }
+                        if (!canManageOwnMessage || msg.type !== 'text') return;
+                        if (window.getSelection()?.toString()) return;
                         setMessageDeleteError(null);
                         setMessageMenuTarget(msg);
                       }}
-                      className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-white/95 dark:bg-slate-800/95 text-[#0b2545] dark:text-slate-200 border border-white/90 dark:border-slate-700 shadow-sm hover:bg-white dark:hover:bg-slate-700 active:scale-95 transition-all cursor-pointer"
-                      title="Mesaj seçenekleri"
-                      aria-label="Mesaj seçenekleri"
+                      className={`w-fit min-w-[96px] max-w-[78%] sm:max-w-sm rounded-[22px] px-4 py-2.5 break-words select-none sm:select-text touch-pan-y transition-all duration-300 ${
+                        isMe
+                          ? `bg-gradient-to-br from-[#239d9f] via-[#137c88] to-[#0d6475] text-white rounded-br-md border border-white/55 shadow-[0_4px_14px_rgba(6,40,72,0.24)]${
+                              canManageOwnMessage && msg.type === 'text' ? ' cursor-pointer' : ''
+                            }`
+                          : 'bg-white/95 dark:bg-slate-800/95 text-[#0b2545] dark:text-slate-100 border border-white/80 dark:border-slate-700 rounded-bl-md shadow-[0_4px_14px_rgba(6,40,72,0.16)]'
+                      } ${
+                        isReplyHighlighted
+                          ? 'ring-2 ring-cyan-300 dark:ring-teal-400 shadow-[0_0_0_5px_rgba(34,211,238,0.28)] scale-[1.015]'
+                          : ''
+                      }`}
                     >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
-                  )}
+                      {msg.replyTo && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleJumpToRepliedMessage(msg.replyTo!.messageId);
+                          }}
+                          className={`w-full text-left mb-2 px-2.5 py-1.5 rounded-xl border-l-[3px] transition-colors cursor-pointer block ${
+                            isMe
+                              ? 'bg-black/15 hover:bg-black/25 border-l-cyan-200 text-white'
+                              : 'bg-slate-100/90 hover:bg-slate-200/80 dark:bg-slate-900/75 dark:hover:bg-slate-900 border-l-teal-500 text-[#0b2545] dark:text-slate-100'
+                          }`}
+                          aria-label="Yanıtlanan mesaja git"
+                        >
+                          <div
+                            className={`text-[10.5px] font-extrabold leading-tight truncate ${
+                              isMe ? 'text-cyan-100' : 'text-teal-700 dark:text-teal-300'
+                            }`}
+                          >
+                            {replySenderLabel}
+                          </div>
+                          <div
+                            className={`text-[11px] leading-snug mt-0.5 line-clamp-2 break-words ${
+                              isMe ? 'text-white/90' : 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {msg.replyTo.previewText}
+                          </div>
+                        </button>
+                      )}
 
-                  <div
-                    onClick={() => {
-                      if (!canManageOwnMessage || msg.type !== 'text') return;
-                      if (window.getSelection()?.toString()) return;
-                      setMessageDeleteError(null);
-                      setMessageMenuTarget(msg);
-                    }}
-                    className={`w-fit min-w-[96px] max-w-[78%] sm:max-w-sm rounded-[22px] px-4 py-2.5 break-words ${
-                      isMe
-                        ? `bg-gradient-to-br from-[#239d9f] via-[#137c88] to-[#0d6475] text-white rounded-br-md border border-white/55 shadow-[0_4px_14px_rgba(6,40,72,0.24)]${
-                            canManageOwnMessage && msg.type === 'text' ? ' cursor-pointer' : ''
-                          }`
-                        : 'bg-white/95 dark:bg-slate-800/95 text-[#0b2545] dark:text-slate-100 border border-white/80 dark:border-slate-700 rounded-bl-md shadow-[0_4px_14px_rgba(6,40,72,0.16)]'
-                    }`}
-                  >
-                    {msg.type === 'text' && (
-                      <p className="text-[13px] font-medium leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
-                    )}
+                      {msg.type === 'text' && (
+                        <p className="text-[13px] font-medium leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
+                      )}
 
                   {msg.type === 'photo' && msg.photoMode === 'once' && (
                     msg.onceState === 'viewed' ? (
@@ -3026,6 +3603,17 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
                   </div>
                   </div>
                 </div>
+                </div>
+
+                {/* Mesaj altı emoji tepkileri */}
+                <MessageReactionChips
+                  message={msg}
+                  currentUid={currentUser?.uid}
+                  isMe={isMe}
+                  onSelectGroup={(targetMsg, emoji) =>
+                    setReactionDetailsTarget({ messageId: targetMsg.id, emoji })
+                  }
+                />
 
                 {/* Karşı taraf aynı anda bir veya birden fazla mesajı okuduğunda, bu mesajların tamamı için yalnızca son mesajın altında tek bir "✓✓ Okundu" göstergesi görünsün */}
                 {isMe && shouldShowReadIndicator(msg, index) && (
@@ -3039,6 +3627,13 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
         })}
         <div ref={messagesEndRef} />
       </div>
+
+      {/* Original reply target missing notice */}
+      {replyJumpNotice && (
+        <div className="px-4 py-1.5 bg-slate-900/90 dark:bg-slate-800/95 text-white text-[11px] font-semibold text-center z-20 relative animate-in fade-in duration-150">
+          {replyJumpNotice}
+        </div>
+      )}
 
       {/* Send Error Banner */}
       {sendError && (
@@ -3060,6 +3655,42 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
       {/* Input Bar / Voice recording */}
       <div className="px-2.5 pb-2.5 pt-1 flex-shrink-0 z-20 relative">
         <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-[28px] px-2.5 py-2 shadow-[0_8px_24px_rgba(4,29,74,0.22)] border border-white/90 dark:border-slate-800 relative">
+        {/* Swipe-to-reply preview card above input */}
+        {replyTargetMessage && !isChatClosed && !isInputDisabled && (
+          <div className="mb-2 px-3 py-2 rounded-2xl bg-slate-100/95 dark:bg-slate-800/95 border border-slate-200/80 dark:border-slate-700 border-l-4 border-l-teal-500 flex items-center justify-between gap-2.5 animate-in slide-in-from-bottom-2 duration-150">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-[11.5px] font-extrabold text-teal-700 dark:text-teal-300 truncate">
+                <Reply className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate">
+                  {resolveReplySenderLabel({
+                    senderId: replyTargetMessage.senderId,
+                    currentUid: currentUser?.uid,
+                    partnerId,
+                    partnerHeaderAtName,
+                    partnerUsername: partner?.username,
+                    isPartnerAnonymous,
+                    partnerAnonAlias,
+                    isPartnerDeleted,
+                    isPartnerAdmin,
+                  })}
+                </span>
+              </div>
+              <div className="text-[11.5px] text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                {getReplyPreviewText(replyTargetMessage)}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReplyTargetMessage(null)}
+              aria-label="Yanıtı iptal et"
+              title="Yanıtı iptal et"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-colors cursor-pointer flex-shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {/* Photo source attachment popover menu */}
         {showPhotoSourceMenu && !isInputDisabled && !isRecordingAudio && (
           <>
@@ -3187,6 +3818,7 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
             {/* Text input */}
             <div className="flex-1 min-w-0 relative">
               <input
+                ref={textInputRef}
                 type="text"
                 disabled={isInputDisabled}
                 value={inputText}
@@ -3366,6 +3998,58 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = ({
           currentUserId={currentUser?.uid}
         />
       )}
+
+      {/* Floating WhatsApp-style Emoji Reaction Bar (Long-press) */}
+      <MessageReactionPickerModal
+        message={
+          reactionPickerState
+            ? visibleMessages.find((m) => m.id === reactionPickerState.messageId) || null
+            : null
+        }
+        anchorRect={reactionPickerState?.anchorRect || null}
+        isMe={Boolean(reactionPickerState?.isMe)}
+        currentUid={currentUser?.uid}
+        isUpdating={Boolean(
+          reactionPickerState &&
+            updatingReactionMessageId === reactionPickerState.messageId
+        )}
+        onSelectEmoji={handleToggleMessageReaction}
+        onClose={() => setReactionPickerState(null)}
+      />
+
+      {/* Reaction Details Modal (Who Reacted) */}
+      {(() => {
+        const detailsMessage = reactionDetailsTarget
+          ? visibleMessages.find((m) => m.id === reactionDetailsTarget.messageId) || null
+          : null;
+        const reactors = detailsMessage
+          ? buildReactorList({
+              reactions: detailsMessage.reactions,
+              filterEmoji: reactionDetailsTarget?.emoji || null,
+              currentUid: currentUser?.uid,
+              partnerId,
+              partnerHeaderAtName,
+              partnerUsername: partner?.username,
+              isPartnerAnonymous,
+              partnerAnonAlias,
+              isPartnerDeleted,
+              isPartnerAdmin,
+            })
+          : [];
+        return (
+          <MessageReactionDetailsModal
+            message={detailsMessage}
+            focusedEmoji={reactionDetailsTarget?.emoji || null}
+            reactors={reactors}
+            canModifyReaction={canReactToMessages}
+            isUpdating={Boolean(
+              detailsMessage && updatingReactionMessageId === detailsMessage.id
+            )}
+            onRemoveMyReaction={handleToggleMessageReaction}
+            onClose={() => setReactionDetailsTarget(null)}
+          />
+        );
+      })()}
 
       {/* Sender Message Action Menu (Benden Sil / Her İki Taraftan Sil / Vazgeç) */}
       {messageMenuTarget && (

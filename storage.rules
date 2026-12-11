@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /profile_photos/{userId}/{fileName} {
+      // Yalnızca e-postası doğrulanmış hesap sahibi kendi Storage nesnesini SDK üzerinden okuyabilir.
+      // Diğer kullanıcılar profil fotoğraflarını yalnızca Firestore'daki yetkili ?alt=media&token=... URL'si üzerinden görüntüler.
+      allow get: if request.auth != null
+                 && request.auth.token.email_verified == true
+                 && request.auth.uid == userId;
+
+      // Listeleme yalnızca e-postası doğrulanmış hesap sahibinin kendi UID klasörü için geçerlidir.
+      allow list: if request.auth != null
+                  && request.auth.token.email_verified == true
+                  && request.auth.uid == userId;
+
+      // Yükleme ve güncelleme yalnızca doğrulanmış hesap sahibinin kendi UID klasörüne,
+      // uygulamanın ürettiği "<timestamp>_<suffix>.jpg" dosya adıyla, en fazla 5 MB boyutunda ve image/jpeg türünde yapılabilir.
+      allow create, update: if request.auth != null
+                            && request.auth.token.email_verified == true
+                            && request.auth.uid == userId
+                            && fileName.size() <= 64
+                            && fileName.matches('^[0-9]{10,16}_[a-z0-9]{1,12}\\.jpg$')
+                            && request.resource != null
+                            && request.resource.size > 0
+                            && request.resource.size <= 5 * 1024 * 1024
+                            && request.resource.contentType == 'image/jpeg';
+
+      // Silme yalnızca e-postası doğrulanmış hesap sahibinin kendi UID klasöründe geçerlidir.
+      allow delete: if request.auth != null
+                    && request.auth.token.email_verified == true
+                    && request.auth.uid == userId;
+    }
+
+    // Diğer tüm Storage yollarında okuma ve yazma kapalıdır.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -188,6 +188,49 @@ export type PhotoSourceType = 'camera' | 'gallery';
 
 export type OncePhotoState = 'unopened' | 'viewed';
 
+export const MESSAGE_REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
+
+export const EXTRA_REACTION_EMOJIS = [
+  '🔥',
+  '👏',
+  '🎉',
+  '😍',
+  '🥰',
+  '🤔',
+  '🥳',
+  '🤯',
+  '🤩',
+  '💯',
+  '👌',
+  '🤝',
+  '😭',
+  '😡',
+  '💔',
+  '✨',
+  '🙈',
+  '🫡',
+] as const;
+
+export const ALL_MESSAGE_REACTION_EMOJIS = [
+  ...MESSAGE_REACTION_EMOJIS,
+  ...EXTRA_REACTION_EMOJIS,
+] as const;
+
+export type MessageReactionEmoji = (typeof ALL_MESSAGE_REACTION_EMOJIS)[number];
+
+export interface MessageReactionEntry {
+  emoji: MessageReactionEmoji;
+  updatedAt: string;
+}
+
+export interface MessageReplyRef {
+  messageId: string;
+  senderId: string;
+  type: MessageType;
+  previewText: string;
+  photoMode?: PhotoViewMode;
+}
+
 export interface Message {
   id: string;
   chatId: string;
@@ -205,6 +248,8 @@ export interface Message {
   readAt?: string;
   hiddenForSender?: boolean;
   hiddenForSenderAt?: string;
+  reactions?: Record<string, MessageReactionEntry>;
+  replyTo?: MessageReplyRef;
 }
 
 export interface OncePhotoPayload {
