@@ -382,12 +382,9 @@ public class MainActivity extends BridgeActivity {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        int smallIcon = getApplicationInfo().icon != 0
-            ? getApplicationInfo().icon
-            : R.mipmap.ic_launcher;
-
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MESSAGE_CHANNEL_ID)
-            .setSmallIcon(smallIcon)
+            .setSmallIcon(R.drawable.ic_stat_notification)
+            .setColor(ContextCompat.getColor(this, R.color.notification_accent))
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
